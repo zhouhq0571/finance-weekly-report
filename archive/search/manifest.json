@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-11-29T21:11:03",
+ "builtAt": "2026-11-29T22:18:07",
  "issues": [
   {
    "id": "current",
@@ -8,7 +8,7 @@
    "htmlUrl": "index.html",
    "pdfUrl": null,
    "level": "html",
-   "items": 4643,
+   "items": 4633,
    "current": true,
    "aliasOf": null
   },
@@ -19,7 +19,7 @@
    "htmlUrl": "archive/files/2026-11-16_11-29.html",
    "pdfUrl": "https://www.kdocs.cn/l/cbcmjalPKvDk",
    "level": "html",
-   "items": 4643,
+   "items": 4633,
    "current": false,
    "aliasOf": null
   },

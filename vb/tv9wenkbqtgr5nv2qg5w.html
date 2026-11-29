@@ -443,7 +443,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
     <section class="pane" id="pQ">
       <div class="card">
         <div class="chd"><h3>项目检索</h3>
-          <div class="controls"><span style="font-size:11.5px;color:var(--ink3)">全库组合模糊检索 · 多关键词用空格/逗号/顿号等分隔均可 · 招采单位与厂商支持全称/简称 · 金额单位万元：起始空=0（含未披露），截止空=不限</span></div>
+          <div class="controls"><span style="font-size:11.5px;color:var(--ink3)">全库组合模糊检索 · 命中数按厂商计次（同一项目多家厂商中标各计1条，与概览卡「去重项目数」口径不同） · 多关键词用空格/逗号/顿号分隔 · 招采单位与厂商支持全称/简称 · 金额单位万元：起始空=0（含未披露），截止空=不限</span></div>
         </div>
         <div class="cbd">
           <div class="qgrid">
@@ -799,7 +799,7 @@ function renderMeta(){
   if(fl.cnt !== undefined){
     $('#sFltLab').textContent = '当期在途（' + (fl.issue || '—') + ' 暂存库）';
     $('#sFlt').innerHTML = fmtWan(fl.amt || 0).replace(' 亿','<small> 亿元</small>').replace(' 万','<small> 万元</small>');
-    $('#sFltSub').textContent = (fl.cnt || 0).toLocaleString() + ' 条 · ' + (fl.ven || 0) + ' 家厂商' + (fl.held ? ' · 挂起 ' + fl.held : '') + ' · 截至 ' + (fl.asof || '—');
+    $('#sFltSub').textContent = (fl.cnt || 0).toLocaleString() + ' 个去重项目 · ' + (fl.ven || 0) + ' 家厂商' + (fl.held ? ' · 挂起 ' + fl.held : '') + ' · 截至 ' + (fl.asof || '—');
   }
   const nz = arr => (arr||[]).filter(v => !(v.c === 0 && v.a === 0)).length;
   $('#cOv').textContent = nz(OV.vendors) + ' 家';
@@ -1352,7 +1352,7 @@ function renderQRes(){
   }).join('');
   const undisc = (__qRes.filter(x => !(x.amt > 0)).length) || 0;
   const qsum = __qRes.reduce((s, x) => s + ((typeof x.amt === 'number' && x.amt > 0) ? x.amt : 0), 0);
-  box.innerHTML = `<div class="rline"><span>命中 <b>${total}</b> 条 · 日期区间 ${esc(from)} ~ ${esc(to)}${amtCondText()}${undisc ? ` · 其中未披露 ${undisc}` : ''} · 合计披露 ${fmtWan(qsum)}</span><span style="display:flex;gap:8px;align-items:center"><span style="color:var(--ink3)">项目名带链接 · 点厂商名打开厂商画像</span><button class="btn btn-ghost xbtn" id="qXls" style="display:none;padding:3px 10px;font-size:11.5px">📋 导出结果 Excel</button></span></div>
+  box.innerHTML = `<div class="rline"><span>命中 <b>${total}</b> 条（厂商计次） · 日期区间 ${esc(from)} ~ ${esc(to)}${amtCondText()}${undisc ? ` · 其中未披露 ${undisc}` : ''} · 合计披露 ${fmtWan(qsum)}</span><span style="display:flex;gap:8px;align-items:center"><span style="color:var(--ink3)">项目名带链接 · 点厂商名打开厂商画像</span><button class="btn btn-ghost xbtn" id="qXls" style="display:none;padding:3px 10px;font-size:11.5px">📋 导出结果 Excel</button></span></div>
     <div class="tblwrap"><table class="tb"><colgroup><col style="width:96px"><col><col style="width:210px"><col style="width:130px"><col style="width:100px"></colgroup>
     <thead><tr><th class="sortable" data-sk="d">日期<span class="sarr">${__qSort.k==='d'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th>项目名称</th><th class="sortable" data-sk="os">招采单位<span class="sarr">${__qSort.k==='os'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th class="sortable" data-sk="vn">中标厂商<span class="sarr">${__qSort.k==='vn'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th class="sortable" data-sk="amt">金额(万)<span class="sarr">${__qSort.k==='amt'?(__qSort.dir>0?'▲':'▼'):''}</span></th></tr></thead>
     <tbody>${rows}</tbody></table></div>

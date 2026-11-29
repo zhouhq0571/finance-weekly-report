@@ -1,15 +1,26 @@
 {
- "builtAt": "2026-11-18T15:20:20",
+ "builtAt": "2026-11-29T21:11:03",
  "issues": [
   {
    "id": "current",
-   "label": "本期（2026年11月2日-11月16日）",
+   "label": "本期（2026年11月16日-11月29日）",
    "shard": "idx_current.json",
    "htmlUrl": "index.html",
    "pdfUrl": null,
    "level": "html",
-   "items": 6623,
+   "items": 4643,
    "current": true,
+   "aliasOf": null
+  },
+  {
+   "id": "1116-1129",
+   "label": "2026年11月16日-11月29日",
+   "shard": "idx_1116-1129.json",
+   "htmlUrl": "archive/files/2026-11-16_11-29.html",
+   "pdfUrl": "https://www.kdocs.cn/l/cbcmjalPKvDk",
+   "level": "html",
+   "items": 4643,
+   "current": false,
    "aliasOf": null
   },
   {
@@ -17,7 +28,7 @@
    "label": "2026年11月2日-11月16日",
    "shard": "idx_1102-1116.json",
    "htmlUrl": "archive/files/2026-11-02_11-16.html",
-   "pdfUrl": "https://www.kdocs.cn/l/ccuADFYkIzat",
+   "pdfUrl": "https://www.kdocs.cn/l/cqcC99mES6gz",
    "level": "html",
    "items": 6623,
    "current": false,

@@ -1355,12 +1355,14 @@ function renderQRes(){
   // 厂商计次求和会把全额在各成员名下重复累计）——金额口径与概览卡一致（去重项目），
   // 条数仍为厂商计次（查厂商参与记录的固有口径）。
   const __seenP = new Set(); let qsum = 0, undupN = 0;
+  const __bestAmt = {};   // 组内取最大单条金额（同项目多条记录金额可能不同，取最大=最接近项目总额）
   for(const x of __qRes){
     const k = (x.d || '') + '␟' + (x.p || '');
-    if(__seenP.has(k)) continue;
-    __seenP.add(k); undupN++;
-    qsum += (typeof x.amt === 'number' && x.amt > 0) ? x.amt : 0;
+    const v = (typeof x.amt === 'number' && x.amt > 0) ? x.amt : 0;
+    if(__seenP.has(k)){ if(v > __bestAmt[k]) __bestAmt[k] = v; continue; }
+    __seenP.add(k); __bestAmt[k] = v; undupN++;
   }
+  for(const k in __bestAmt) qsum += __bestAmt[k];
   box.innerHTML = `<div class="rline"><span>命中 <b>${total}</b> 条（厂商计次，去重 ${undupN} 个项目） · 日期区间 ${esc(from)} ~ ${esc(to)}${amtCondText()}${undisc ? ` · 其中未披露 ${undisc}` : ''} · 合计披露 ${fmtWan(qsum)}（按去重项目）</span><span style="display:flex;gap:8px;align-items:center"><span style="color:var(--ink3)">项目名带链接 · 点厂商名打开厂商画像</span><button class="btn btn-ghost xbtn" id="qXls" style="display:none;padding:3px 10px;font-size:11.5px">📋 导出结果 Excel</button></span></div>
     <div class="tblwrap"><table class="tb"><colgroup><col style="width:96px"><col><col style="width:210px"><col style="width:130px"><col style="width:100px"></colgroup>
     <thead><tr><th class="sortable" data-sk="d">日期<span class="sarr">${__qSort.k==='d'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th>项目名称</th><th class="sortable" data-sk="os">招采单位<span class="sarr">${__qSort.k==='os'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th class="sortable" data-sk="vn">中标厂商<span class="sarr">${__qSort.k==='vn'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th class="sortable" data-sk="amt">金额(万)<span class="sarr">${__qSort.k==='amt'?(__qSort.dir>0?'▲':'▼'):''}</span></th></tr></thead>

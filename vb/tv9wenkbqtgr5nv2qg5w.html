@@ -539,14 +539,34 @@ function gateHide(){ const g=$('#gate'); g.classList.add('hide'); setTimeout(()=
 window.addEventListener('DOMContentLoaded', () => { if(TOPSEAL_URI){ const im = document.getElementById('topseal'); if(im){ im.src = TOPSEAL_URI; im.style.display = 'block'; } } });
 // 事件委托绑定（12-02 根修）：gateLock 用 innerHTML 重绘门卡片，直接绑节点会被重建冲掉——
 // 委托在 document 上，对重绘后的 #gPwdEye 同样生效。
-document.addEventListener('click', (e) => {
-  const eye = e.target && e.target.id === 'gPwdEye' ? e.target : null;
-  if(!eye) return;
+// 密码可见性切换（2026-12-02 周老师钦定通用规则首件）：事件委托（防门卡片 innerHTML 重绘冲掉
+// 直接绑定）+ SVG 睁眼/闭眼双图标 + hover 高亮 + 键盘可达（Enter/Space）。
+function togglePwdEye(){
   const pe = document.getElementById('gPwd');
-  if(!pe) return;
-  pe.type = pe.type === 'password' ? 'text' : 'password';
-  eye.style.opacity = pe.type === 'password' ? '.55' : '.9';
-  eye.title = pe.type === 'password' ? '显示密码' : '隐藏密码';
+  const eye = document.getElementById('gPwdEye');
+  if(!pe || !eye) return;
+  const show = pe.type === 'password';
+  pe.type = show ? 'text' : 'password';
+  const o = document.getElementById('gEyeOpen'), c = document.getElementById('gEyeShut');
+  if(o) o.style.display = show ? 'none' : 'block';
+  if(c) c.style.display = show ? 'block' : 'none';
+  eye.title = show ? '隐藏密码' : '显示密码';
+  eye.setAttribute('aria-label', eye.title);
+}
+document.addEventListener('click', (e) => {
+  const eye = e.target && e.target.closest ? e.target.closest('#gPwdEye') : null;
+  if(eye) togglePwdEye();
+});
+document.addEventListener('keydown', (e) => {
+  if((e.key === 'Enter' || e.key === ' ') && e.target && e.target.id === 'gPwdEye'){ e.preventDefault(); togglePwdEye(); }
+});
+document.addEventListener('mouseover', (e) => {
+  const eye = e.target && e.target.closest ? e.target.closest('#gPwdEye') : null;
+  if(eye){ eye.style.color = 'var(--ink,#1b2433)'; eye.style.background = 'rgba(0,0,0,.05)'; }
+});
+document.addEventListener('mouseout', (e) => {
+  const eye = e.target && e.target.closest ? e.target.closest('#gPwdEye') : null;
+  if(eye){ eye.style.color = 'var(--ink3,#8a94a3)'; eye.style.background = ''; }
 });
 
 async function gateBoot(){
@@ -599,7 +619,16 @@ function gateLock(){
       </div>
       <div class="gfield">
         <label>访问密码</label>
-        <div style="position:relative"><input id="gPwd" type="password" placeholder="请输入访问密码" autocomplete="current-password" style="width:100%;padding-right:40px"><span id="gPwdEye" title="显示密码" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;user-select:none;font-size:15px;opacity:.55">👁</span></div>
+        <div style="position:relative">
+          <input id="gPwd" type="password" placeholder="请输入访问密码" autocomplete="current-password" style="width:100%;padding-right:42px">
+          <span id="gPwdEye" role="button" tabindex="0" aria-label="显示密码" title="显示密码"
+                style="position:absolute;right:2px;top:50%;transform:translateY(-50%);cursor:pointer;user-select:none;
+                       width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;
+                       border-radius:8px;color:var(--ink3,#8a94a3);transition:color .15s,background .15s">
+            <svg id="gEyeOpen" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg id="gEyeShut" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M2 12s3.5-7 10-7c2.2 0 4.1.8 5.7 2M22 12s-3.5 7-10 7c-2.2 0-4.1-.8-5.7-2"/><path d="M3 3l18 18"/></svg>
+          </span>
+        </div>
       </div>
       <button type="button" id="gLogin" class="gbtn">登 录</button>
       <div class="gerr" id="gErr"></div>
@@ -818,7 +847,7 @@ function renderMeta(){
     $('#sFltLab').textContent = '当期在途（' + (fl.issue || '—') + ' 暂存库）';
     $('#sFlt').innerHTML = fmtWan(fl.amt || 0).replace(' 亿','<small> 亿元</small>').replace(' 万','<small> 万元</small>');
     // 2026-12-02 周老师钦定：主数字=榜口径（同项目检索'仅当期库'）；库口径降格副行
-    $('#sFltSub').textContent = (fl.cnt || 0).toLocaleString() + ' 条（厂商计次，同项目检索"仅当期库"口径） · ' + (fl.ven || 0) + ' 家厂商' + (fl.held ? ' · 挂起 ' + fl.held + ' 不入榜' : '') + (fl.curLibCnt ? ' · 库另 ' + fl.curLibCnt + ' 条待核' : '') + ' · 截至 ' + (fl.asof || '—');
+    $('#sFltSub').textContent = (fl.cnt || 0).toLocaleString() + ' 条（同一项目多厂商中标按厂商计数） · ' + (fl.ven || 0) + ' 家厂商' + (fl.held ? ' · 挂起 ' + fl.held + ' 不入榜' : '') + (fl.curLibCnt ? ' · 库另 ' + fl.curLibCnt + ' 条待核' : '') + ' · 截至 ' + (fl.asof || '—');
   }
   const nz = arr => (arr||[]).filter(v => !(v.c === 0 && v.a === 0)).length;
   $('#cOv').textContent = nz(OV.vendors) + ' 家';

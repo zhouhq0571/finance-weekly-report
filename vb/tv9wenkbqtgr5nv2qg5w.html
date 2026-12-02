@@ -1289,7 +1289,6 @@ function amtCondText(){
 function qFieldKws(){ return { okw: splitKw($('#qOrg').value), vkw: splitKw($('#qVen').value), tkw: splitKw($('#qTitle').value) }; }
 // 2026-12-02 仅当期库勾选只过滤库、不动日期（周老师抓包修正：在途卡=当期库全量不限日期，
 // 联动日期反而把 57 条过滤成 10 条；勾选即得在途卡同口径，日期由用户自行决定）。
-});
 function runQuery(page){
   if(!DET) return;
   $$('.suggbox').forEach(b => b.classList.remove('show'));   // 检索执行即收起建议

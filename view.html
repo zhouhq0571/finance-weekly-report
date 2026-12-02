@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>报告阅读</title><style>body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f7f8fa;display:flex;align-items:center;justify-content:center;min-height:100vh}.ld{text-align:center;color:#5a6478;font-size:14px}.sp{width:34px;height:34px;border:3px solid #dde3ec;border-top-color:#0b5cad;border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}</style></head><body><div class="ld"><div class="sp"></div>内容加载中（国内加速通道）…</div><script>
+// 2026-12-02 国内加速壳：github.io 大文件被限速（447KB实测25-66s），内容改经 jsdelivr 拉取注入。
+var TARGET=(function(){var m=location.search.match(/[?&]f=([^&]+)/);if(!m)return null;var f=decodeURIComponent(m[1]);return f.indexOf('http')===0?f:'https://cdn.jsdelivr.net/gh/zhouhq0571/finance-weekly-report@main/'+f.replace(/^\/+/, '');})();
+fetch(TARGET).then(function(r){
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.text();
+}).then(function(html){
+  document.open(); document.write(html); document.close();
+}).catch(function(e){
+  document.body.innerHTML='<div style="text-align:center;color:#8c1f28;font-size:14px;line-height:2">内容加载失败（'+e.message+'）<br><a href="'+TARGET+'" style="color:#0b5cad">点此直连源站重试（可能较慢）</a></div>';
+});
+</script></body></html>

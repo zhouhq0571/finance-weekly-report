@@ -447,8 +447,8 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
         </div>
         <div class="cbd">
           <div class="qgrid">
-            <div class="qfield"><label>日期区间</label><div class="dates"><input type="date" id="qFrom" value="2026-01-01"><span class="dsep">~</span><input type="date" id="qTo"></div></div>
-            <div class="qfield"><label>范围</label><label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:13px;min-height:36px"><input type="checkbox" id="qCur"> 仅当期库（V347 暂存库，同"当期在途"卡口径）</label></div>
+            <div class="qfield"><label>日期区间</label><div class="dates"><input type="date" id="qFrom" value="/*__CURFROM__*/2026-01-01"><span class="dsep">~</span><input type="date" id="qTo"></div></div>
+            <div class="qfield"><label>范围</label><label style="display:flex;align-items:center;gap:6px;font-weight:400;font-size:13px;min-height:36px"><input type="checkbox" id="qCur" checked> 仅当期库（V347 暂存库，同"当期在途"卡口径）</label></div>
             <div class="qfield"><label>中标金额（万元）</label><div class="dates amts"><input type="number" id="qAmtFrom" min="0" step="any" placeholder="起"><span class="dsep">~</span><input type="number" id="qAmtTo" min="0" step="any" placeholder="止"></div></div>
             <div class="qfield sugg"><label>招采单位（全称/简称）</label><input id="qOrg" placeholder="如：招行 / 招商银行 / 南京分行" autocomplete="off"><div class="suggbox" id="suggOrg"></div></div>
             <div class="qfield sugg"><label>中标厂商（全称/简称）</label><input id="qVen" placeholder="如：恒生 / 恒生电子股份有限公司" autocomplete="off"><div class="suggbox" id="suggVen"></div></div>

@@ -1304,7 +1304,20 @@ function syncCurDateState(){
 }
 document.addEventListener('DOMContentLoaded', function(){
   var qc = document.getElementById('qCur');
-  if(qc){ qc.addEventListener('change', syncCurDateState); syncCurDateState(); }
+  if(qc){
+    qc.addEventListener('change', function(){
+      syncCurDateState();
+      if(this.checked){
+        // 2026-12-02 周老师钦定三联动：置灰 + 日期值切当期起~当天 + 主动触发检索
+        var from = document.getElementById('qFrom'), to = document.getElementById('qTo');
+        from.value = window.__CURFROM || '2026-01-01';
+        var d = new Date();
+        to.value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+      }
+      runQuery(0);
+    });
+    syncCurDateState();
+  }
 });
 function runQuery(page){
   if(!DET) return;

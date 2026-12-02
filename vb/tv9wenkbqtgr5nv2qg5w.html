@@ -537,13 +537,27 @@ function gateHide(){ const g=$('#gate'); g.classList.add('hide'); setTimeout(()=
 
 /* 11-19 封面签章：有 dataURI 即显示（外网加密页注入；本地/组件版 TOPSEAL_URI 为空自然隐藏） */
 window.addEventListener('DOMContentLoaded', () => { if(TOPSEAL_URI){ const im = document.getElementById('topseal'); if(im){ im.src = TOPSEAL_URI; im.style.display = 'block'; } } });
+window.addEventListener('DOMContentLoaded', () => {
+  const eye = document.getElementById('gPwdEye');
+  if(eye){ eye.addEventListener('click', () => {
+    const pe = document.getElementById('gPwd');
+    pe.type = pe.type === 'password' ? 'text' : 'password';
+    eye.style.opacity = pe.type === 'password' ? '.55' : '.9';
+  }); }
+});
 
 async function gateBoot(){
   // 远程开关两态：pwd=密码常态（当面开放由持密人现场输入）/ closed=收回
   let mode = 'pwd';
   try{
-    const r = await fetch('flag.json', {cache:'no-store'});
-    if(r.ok){ const f = await r.json(); if(f.mode==='closed') mode = 'closed'; }
+    // 2026-12-02 白屏根治：开关改走 CDN_BASE（jsdelivr 国内加速）+4s 超时兜底——
+    // 原相对路径走 github.io，国内弱网单此请求可白屏 30s+（周老师"白屏一两分钟"实证根因之一）
+    const _fc = new AbortController(); const _ft = setTimeout(() => _fc.abort(), 4000);
+    try{
+      const r = await fetch(CDN_BASE + 'flag.json', {cache:'no-store', signal:_fc.signal});
+      if(r.ok){ const f = await r.json(); if(f.mode==='closed') mode = 'closed'; }
+    }catch(e){ /* 超时/不可达按密码常态，安全性不降 */ }
+    clearTimeout(_ft);
   }catch(e){ /* 开关不可达时按密码常态，安全性不降 */ }
 
   if(mode === 'closed'){
@@ -582,7 +596,7 @@ function gateLock(){
       </div>
       <div class="gfield">
         <label>访问密码</label>
-        <input id="gPwd" type="password" placeholder="请输入访问密码" autocomplete="current-password">
+        <div style="position:relative"><input id="gPwd" type="password" placeholder="请输入访问密码" autocomplete="current-password" style="width:100%;padding-right:40px"><span id="gPwdEye" title="显示密码" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;user-select:none;font-size:15px;opacity:.55">👁</span></div>
       </div>
       <button type="button" id="gLogin" class="gbtn">登 录</button>
       <div class="gerr" id="gErr"></div>

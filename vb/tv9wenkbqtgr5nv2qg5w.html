@@ -264,12 +264,16 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
    两行布局——第一行 日期/范围/金额/招采；第二行 厂商(窄) | 项目名(跨两列最宽) | 按钮 */
 /* 中档+窄档共用两行布局（761~1499px）：第一行 日期/范围/金额/招采；
    第二行 厂商(窄) | 项目名(跨两列最宽) | 按钮。760 以下单列。 */
+/* 2026-12-03 中档两行紧凑版（周老师抓包：招采1fr被拉超宽、三行浪费）：
+   第一行 日期/范围/金额/招采/行业/厂商（六列一行）；第二行 项目名(跨1-5) + 按钮。
+   招采/厂商实操输简称，收窄到 1.1fr；项目名最宽占满次行。 */
 @media(max-width:1499px) and (min-width:761px){
-  .qgrid{grid-template-columns:250px 96px 190px 1fr}
-  .qgrid > :nth-child(5){grid-row:2;grid-column:1/2}
-  .qgrid > :nth-child(6){grid-row:2;grid-column:2/4}
-  .qbtns{grid-row:2;grid-column:4;justify-content:flex-end}
+  .qgrid{grid-template-columns:215px 90px 168px 1.1fr 148px 1.1fr}
+  .qgrid > :nth-child(4){min-width:0}
+  .qgrid > :nth-child(7){grid-row:2;grid-column:1/6}
+  .qbtns{grid-row:2;grid-column:6;justify-content:flex-end}
 }
+@media(max-width:1499px) and (min-width:761px){.qgrid{gap:8px}}
 @media(max-width:1120px) and (min-width:761px){.qgrid{gap:8px}}
 /* 手机横屏/窄屏（≤760px，周老师横屏抓包）：单列全宽堆叠——项目名等所有字段占满整行 */
 @media(max-width:760px){
@@ -1430,13 +1434,18 @@ document.addEventListener('click', (e) => {
   if(!e.target.closest || !e.target.closest('.indsel'))
     document.querySelectorAll('.indpop').forEach(p2 => p2.style.display='none');
 });
-document.addEventListener('DOMContentLoaded', () => {
-  initIndSel('qIndBtn','qIndPop',__qIndSet, () => { if(typeof runQuery==='function') runQuery(0); }, '全行业');
-  initIndSel('dIndBtn','dIndPop',__dIndSet, () => {
-    const q = document.getElementById('dQ');
-    if(typeof renderDrawer==='function') renderDrawer(__dqState.items, q ? splitKw(q.value) : []);
-  }, '全部行业');
-});
+// readyState 兜底（12-03 根修：宿主环境 DOMContentLoaded 必错过——initIndSel 立即执行或监听即可）
+(function initIndSels(){
+  const go = () => {
+    initIndSel('qIndBtn','qIndPop',__qIndSet, () => { if(typeof runQuery==='function') runQuery(0); }, '全行业');
+    initIndSel('dIndBtn','dIndPop',__dIndSet, () => {
+      const q = document.getElementById('dQ');
+      if(typeof renderDrawer==='function') renderDrawer(__dqState.items, q ? splitKw(q.value) : []);
+    }, '全部行业');
+  };
+  if(document.readyState !== 'loading') go();
+  else document.addEventListener('DOMContentLoaded', go);
+})();
 function resetIndSel(stateSet, btnId, allLabel){
   stateSet.clear();
   const btn = document.getElementById(btnId);

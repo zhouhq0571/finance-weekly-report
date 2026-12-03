@@ -1433,6 +1433,8 @@ let __dIndSet = new Set();   // 厂商抽屉
 function initIndSel(btnId, popId, stateSet, onChange, allLabel){
   const btn = document.getElementById(btnId), pop = document.getElementById(popId);
   if(!btn || !pop) return;
+  if(btn._indBound) return;   // 2026-12-03 幂等：readyState+boot 双路径都会调本函数，
+  btn._indBound = true;       // 重复绑定=双监听器点一次开又瞬间关（周老师四环境抓包终因）
   pop.innerHTML = INDUSTRIES.map(n =>
     `<label><input type="checkbox" value="${n}" ${stateSet.has(n)?'checked':''}>${n}</label>`).join('');
   const refresh = () => {

@@ -745,11 +745,14 @@ async function tryUnlock(name, pwd){
    不再 no-cache 强制回源；数据更新=换文件名，天然无陈旧问题 */
 async function fetchFirstBytes(urls, timeoutMs){
   let lastErr = null;
-  for(const u of urls){
+  for(const _u of urls){
     try{
+      // 2026-12-03 根治浏览器 fetch 缓存（周老师"生成时间12:07旧版"抓包）：固定文件名
+      // （tv9....html）会被用户浏览器磁盘缓存——统一加时间戳 bust，源站/CDN/浏览器三层都拿到新版。
+      const u = _u + (_u.indexOf('?') >= 0 ? '&' : '?') + '_t=' + Date.now();
       const ctl = new AbortController();
       const t = setTimeout(() => ctl.abort(), timeoutMs || 12000);
-      const r = await fetch(u, {signal: ctl.signal});
+      const r = await fetch(u, {signal: ctl.signal, cache: 'no-store'});
       clearTimeout(t);
       if(!r.ok) throw new Error('HTTP ' + r.status);
       return new Uint8Array(await r.arrayBuffer());

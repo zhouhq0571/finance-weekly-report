@@ -847,8 +847,9 @@ function showDetRetry(){
   const b = $('#detRetryBtn');
   if(b) b.onclick = () => { showDetLoading(); ensureDet().catch(showDetRetry); };
 }
-// readyState 兜底（12-03 根修：宿主环境 DOMContentLoaded 必错过——initIndSel 立即执行或监听即可）
-(function initIndSels(){
+// 2026-12-03 行业多选初始化（函数声明：全局可见——命名函数表达式只在内部可见，
+// boot() 里 typeof 检查会 undefined 跳过初始化，侧栏/网页 gate 路径全中招，周老师四环境抓包根因）
+function initIndSels(){
   const go = () => {
     initIndSel('qIndBtn','qIndPop',__qIndSet, () => { if(typeof runQuery==='function') runQuery(0); }, '全行业');
     initIndSel('dIndBtn','dIndPop',__dIndSet, () => {
@@ -858,7 +859,8 @@ function showDetRetry(){
   };
   if(document.readyState !== 'loading') go();
   else document.addEventListener('DOMContentLoaded', go);
-})();
+}
+initIndSels();
 function boot(data){
   OV = data.ov;
   OVMAP = {}; (OV.vendors||[]).forEach(v => OVMAP[v.n] = v);

@@ -844,11 +844,26 @@ function showDetRetry(){
   const b = $('#detRetryBtn');
   if(b) b.onclick = () => { showDetLoading(); ensureDet().catch(showDetRetry); };
 }
+// readyState 兜底（12-03 根修：宿主环境 DOMContentLoaded 必错过——initIndSel 立即执行或监听即可）
+(function initIndSels(){
+  const go = () => {
+    initIndSel('qIndBtn','qIndPop',__qIndSet, () => { if(typeof runQuery==='function') runQuery(0); }, '全行业');
+    initIndSel('dIndBtn','dIndPop',__dIndSet, () => {
+      const q = document.getElementById('dQ');
+      if(typeof renderDrawer==='function') renderDrawer(__dqState.items, q ? splitKw(q.value) : []);
+    }, '全部行业');
+  };
+  if(document.readyState !== 'loading') go();
+  else document.addEventListener('DOMContentLoaded', go);
+})();
 function boot(data){
   OV = data.ov;
   OVMAP = {}; (OV.vendors||[]).forEach(v => OVMAP[v.n] = v);
   if(data.det){ setDet(data.det); }
   $('#app').style.display = '';
+  // 2026-12-03 根修（周老师三环境抓包）：看板 DOM 由 boot() 注入——行业多选组件
+  // 必须在 boot 内初始化（readyState 时机在注入之前，btn 还不存在会空转）。幂等（重复 init 无害，面板重建）。
+  if(typeof initIndSels === 'function'){ try{ initIndSels(); }catch(e){} }
   renderMeta(); renderChart(); bindTabs(); bindOv(); bindDrawer(); bindCsv();
   if(data.det){ bindDet(); }
   else{
@@ -1442,18 +1457,7 @@ document.addEventListener('click', (e) => {
   if(!e.target.closest || !e.target.closest('.indsel'))
     document.querySelectorAll('.indpop').forEach(p2 => p2.style.display='none');
 });
-// readyState 兜底（12-03 根修：宿主环境 DOMContentLoaded 必错过——initIndSel 立即执行或监听即可）
-(function initIndSels(){
-  const go = () => {
-    initIndSel('qIndBtn','qIndPop',__qIndSet, () => { if(typeof runQuery==='function') runQuery(0); }, '全行业');
-    initIndSel('dIndBtn','dIndPop',__dIndSet, () => {
-      const q = document.getElementById('dQ');
-      if(typeof renderDrawer==='function') renderDrawer(__dqState.items, q ? splitKw(q.value) : []);
-    }, '全部行业');
-  };
-  if(document.readyState !== 'loading') go();
-  else document.addEventListener('DOMContentLoaded', go);
-})();
+
 function resetIndSel(stateSet, btnId, allLabel){
   stateSet.clear();
   const btn = document.getElementById(btnId);

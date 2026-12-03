@@ -252,6 +252,12 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 .tb th.sortable:hover{color:#0b5cad}
 .tb th .sarr{font-size:10px;margin-left:3px;color:#0b5cad}
 .vlink{color:#0b5cad;cursor:pointer}
+/* 2026-12-03 行业多选（周老师钦定：可多行业勾选，OR 逻辑，空=全行业） */
+.indsel{position:relative}
+.indsel>button{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;color:var(--ink);background:#fff;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.indpop{position:absolute;top:calc(100% + 4px);left:0;z-index:30;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(16,30,54,.14);padding:8px 10px;display:none;min-width:170px}
+.indpop label{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);padding:4px 2px;cursor:pointer;font-weight:400;margin:0}
+.indpop label input{accent-color:#0b5cad}
 .vlink:hover{text-decoration:underline}
 /* 2026-12-03 中档断点（周老师侧栏抓包：1121~1499px 七格被挤瘪、项目名折行）：
    两行布局——第一行 日期/范围/金额/招采；第二行 厂商(窄) | 项目名(跨两列最宽) | 按钮 */
@@ -468,7 +474,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
             <div class="qfield"><label>范围</label><label style="display:inline-flex;align-items:center;gap:5px;font-weight:400;font-size:13px;min-height:36px;width:auto;justify-content:flex-start;white-space:nowrap"><input type="checkbox" id="qCur">仅当期库</label></div>
             <div class="qfield"><label>中标金额（万元）</label><div class="dates amts"><input type="number" id="qAmtFrom" min="0" step="any" placeholder="起"><span class="dsep">~</span><input type="number" id="qAmtTo" min="0" step="any" placeholder="止"></div></div>
             <div class="qfield sugg"><label>招采单位（全称/简称）</label><input id="qOrg" placeholder="如：招行 / 招商银行 / 南京分行" autocomplete="off"><div class="suggbox" id="suggOrg"></div></div>
-            <div class="qfield"><label>行业</label><select id="qInd" style="width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:12.5px;color:var(--ink);background:#fff"><option value="">全行业</option><option>监管与基础设施</option><option>银行</option><option>理财子</option><option>信托</option><option>证券与期货</option><option>基金</option><option>保险及保险资管</option><option>AMC/AIC</option><option>其他</option></select></div>
+            <div class="qfield"><label>行业（可多选）</label><div class="indsel"><button type="button" id="qIndBtn">全行业</button><div class="indpop" id="qIndPop"></div></div></div>
             <div class="qfield sugg"><label>中标厂商（全称/简称）</label><input id="qVen" placeholder="如：恒生 / 恒生电子股份有限公司" autocomplete="off"><div class="suggbox" id="suggVen"></div></div>
             <div class="qfield qspan2"><label>项目名称（多关键词）</label><input id="qTitle" placeholder="如：核心系统 信创 / 服务器 采购" autocomplete="off"></div>
             <div class="qbtns" style="justify-content:flex-end">
@@ -499,7 +505,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
       <input id="dQ" placeholder="条目内筛选：多关键词空格/逗号分隔，支持招采单位简称…" autocomplete="off">
       <button class="clr" id="dQClr" style="display:none">✕</button>
     </div>
-    <select id="dInd" title="行业筛选（与关键词/金额组合，空=全部）" style="border:1px solid var(--line);border-radius:8px;padding:6px 6px;font-size:12px;color:var(--ink);background:#fff;flex:none"><option value="">全部行业</option><option>监管与基础设施</option><option>银行</option><option>理财子</option><option>信托</option><option>证券与期货</option><option>基金</option><option>保险及保险资管</option><option>AMC/AIC</option><option>其他</option></select>
+    <div class="indsel" style="flex:none"><button type="button" id="dIndBtn" title="行业筛选（与关键词/金额组合，空=全部行业）">全部行业</button><div class="indpop" id="dIndPop"></div></div>
     <span class="damt" title="金额筛选：输入数字约1.2秒自动生效（回车立即生效）；点「以上/以下」立即生效，输入框空时自动按500万"><input type="text" id="dAmtN" inputmode="decimal" placeholder="不限" autocomplete="off"><span class="u">万</span><span class="seg"><button id="dAmtAbove" class="on">以上</button><button id="dAmtBelow">以下</button></span></span>
     <span class="cnt" id="dQCnt"></span>
   </div>
@@ -1172,7 +1178,7 @@ async function openDrawer(n){
   __dSort = { k: 'd', dir: -1 };
   const _n2 = $('#dAmtN'); if(_n2){ _n2.value = ''; __dDir = 'above'; }
   const _dq = $('#dQ'); if(_dq){ _dq.value = ''; }
-  const _di = $('#dInd'); if(_di){ _di.value = ''; }
+  resetIndSel(__dIndSet,'dIndBtn','全部行业');
   renderDrawer(items, []);
   $('#mask').classList.add('show'); $('#drawer').classList.add('show');
   document.body.style.overflow = 'hidden';
@@ -1258,8 +1264,7 @@ function drawerItemHtml(x, kws){
 }
 function renderDrawer(items, kws){
   let filtered = (kws && kws.length) ? items.filter(x => itemMatch(x, kws, ['p','os','of','note'])) : items;
-  const _dInd = $('#dInd') ? $('#dInd').value : '';   // 2026-12-03 行业筛选（方案C九类，空=全部行业）
-  if(_dInd) filtered = filtered.filter(x => x.ind === _dInd);
+  if(__dIndSet.size) filtered = filtered.filter(x => __dIndSet.has(x.ind || '其他'));   // 2026-12-03 行业多选（OR）
   const damt = dAmtFilter();   // 金额快筛：与关键词 AND；未披露条目自然排除
   if(damt != null) filtered = filtered.filter(x => (typeof x.amt === 'number' && x.amt > 0)
     && (damt.dir === 'above' ? x.amt >= damt.v : x.amt <= damt.v));
@@ -1297,8 +1302,7 @@ function renderDrawer(items, kws){
 }
 function bindDrawerQ(){
   const q = $('#dQ'); if(!q) return;
-  const _di = $('#dInd');
-  if(_di){ _di.addEventListener('change', () => renderDrawer(__dqState.items, splitKw(q.value))); }
+
   let t = null;
   const _n = $('#dAmtN');
   if(_n){
@@ -1389,6 +1393,50 @@ document.addEventListener('change', function(e){
 });
 if(document.readyState !== 'loading'){ syncCurDateState(); }
 else{ document.addEventListener('DOMContentLoaded', syncCurDateState); }
+// 2026-12-03 行业多选组件（周老师钦定）：九类 checkbox 面板，OR 逻辑，空=全行业。
+const INDUSTRIES = ['监管与基础设施','银行','理财子','信托','证券与期货','基金','保险及保险资管','AMC/AIC','其他'];
+let __qIndSet = new Set();   // 项目检索
+let __dIndSet = new Set();   // 厂商抽屉
+function initIndSel(btnId, popId, stateSet, onChange, allLabel){
+  const btn = document.getElementById(btnId), pop = document.getElementById(popId);
+  if(!btn || !pop) return;
+  pop.innerHTML = INDUSTRIES.map(n =>
+    `<label><input type="checkbox" value="${n}" ${stateSet.has(n)?'checked':''}>${n}</label>`).join('');
+  const refresh = () => {
+    btn.textContent = stateSet.size ? ('行业：' + [...stateSet].join('、')) : allLabel;
+    if(onChange) onChange();
+  };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.querySelectorAll('.indpop').forEach(p2 => { if(p2 !== pop) p2.style.display='none'; });
+    pop.style.display = pop.style.display === 'block' ? 'none' : 'block';
+  });
+  pop.addEventListener('change', (e) => {
+    if(e.target && e.target.type === 'checkbox'){
+      e.target.checked ? stateSet.add(e.target.value) : stateSet.delete(e.target.value);
+      refresh();
+    }
+  });
+  refresh();
+}
+document.addEventListener('click', (e) => {
+  if(!e.target.closest || !e.target.closest('.indsel'))
+    document.querySelectorAll('.indpop').forEach(p2 => p2.style.display='none');
+});
+document.addEventListener('DOMContentLoaded', () => {
+  initIndSel('qIndBtn','qIndPop',__qIndSet, () => { if(typeof runQuery==='function') runQuery(0); }, '全行业');
+  initIndSel('dIndBtn','dIndPop',__dIndSet, () => {
+    const q = document.getElementById('dQ');
+    if(typeof renderDrawer==='function') renderDrawer(__dqState.items, q ? splitKw(q.value) : []);
+  }, '全部行业');
+});
+function resetIndSel(stateSet, btnId, allLabel){
+  stateSet.clear();
+  const btn = document.getElementById(btnId);
+  if(btn) btn.textContent = allLabel;
+  const pop = document.getElementById(btnId.replace('Btn','Pop'));
+  if(pop) pop.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false);
+}
 function runQuery(page){
   if(!DET) return;
   $$('.suggbox').forEach(b => b.classList.remove('show'));   // 检索执行即收起建议
@@ -1405,8 +1453,7 @@ function runQuery(page){
       if(from && x.d < from) continue;
       if(to && x.d > to) continue;
     }
-    const qInd = $('#qInd') ? $('#qInd').value : '';
-    if(qInd && x.ind !== qInd) continue;   // 2026-12-03 行业筛选（方案C九类，空=全行业）
+    if(__qIndSet.size && !__qIndSet.has(x.ind || '其他')) continue;   // 2026-12-03 行业多选（OR，空=全行业）
     // 金额闸：x.amt 空/0=未披露；起始>0 未披露排除；起始空/0 含未披露且不受截止约束；截止空=不限
     const a = (typeof x.amt === 'number' && x.amt > 0) ? x.amt : null;
     if(a == null){ if(amtFrom != null && amtFrom > 0) continue; }
@@ -1544,6 +1591,7 @@ function bindQOnce(){
     $('#qFrom').value = '2026-01-01'; $('#qTo').value = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
     $('#qOrg').value = ''; $('#qVen').value = ''; $('#qTitle').value = '';
     $('#qAmtFrom').value = ''; $('#qAmtTo').value = '';
+    resetIndSel(__qIndSet,'qIndBtn','全行业');   // 2026-12-03 行业多选重置
     __qSort = { k: 'd', dir: -1 };
     runQuery(0);
   });
@@ -1601,7 +1649,7 @@ function bindCsv(){
         from: $('#qFrom').value || '', to: $('#qTo').value || '',
         org: $('#qOrg').value || '', ven: $('#qVen').value || '', title: $('#qTitle').value || '',
         amtFrom: $('#qAmtFrom').value || '', amtTo: $('#qAmtTo').value || '',
-        ind: $('#qInd') ? ($('#qInd').value || '') : '',   // 2026-12-03 行业筛选同口径导出
+        ind: JSON.stringify([...__qIndSet]),   // 2026-12-03 行业多选同口径导出
         sortKey: __qSort.k || '', sortDir: __qSort.dir || '' } });
       b.disabled = true; b.textContent = '生成中…';
     }catch(err){ toast('导出提交失败：' + ((err && err.code) || '未知')); }

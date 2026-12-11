@@ -1080,27 +1080,88 @@ function donutSvg(items, total, unit){
   const W = 220, H = 232, cx = 110, cy = 120, r = 72, sw = 34, C = 2*Math.PI*r;
   const clampX = x => Math.min(W-6, Math.max(6, x)), clampY = y => Math.min(H-6, Math.max(6, y));
   let cum = 0, segs = '', labs = '';
-  let smallIdx = 0;
+  const leaders = [];
   items.forEach(it => {
     const len = Math.max(it.pct, 0.4) / 100 * C;   // 最小0.4%弧长防零宽扇区
     segs += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-width="${sw}" stroke-dasharray="${len.toFixed(1)} ${(C-len).toFixed(1)}" stroke-dashoffset="${(-cum).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"><title>${esc(it.name)} ${it.pct.toFixed(1)}%</title></circle>`;
     const mid = (cum + len/2) / C * 2 * Math.PI - Math.PI/2;
     const px = cx + r*Math.cos(mid), py = cy + r*Math.sin(mid);
     if(it.pct >= 4){
-      // 大扇区：环上直标白字（字号自适应扇区大小）
-      const fs = it.pct >= 10 ? 11.5 : 9.5;
-      labs += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" font-size="${fs}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${it.pct.toFixed(1)}%</text>`;
+      // 环上标注：字号三档自适应 + 沿弧切线旋转（窄扇区不径向溢出；左侧倒置扇区翻转 180° 保持阅读方向）
+      const fs = it.pct >= 15 ? 10.5 : (it.pct >= 8 ? 9 : 8);
+      const deg = mid*180/Math.PI + 90 + (Math.cos(mid) < 0 ? 180 : 0);
+      labs += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" font-size="${fs}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle" transform="rotate(${deg.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)})">${it.pct.toFixed(1)}%</text>`;
     }else{
-      // 小扇区：引导线引至环外标注（文字取扇区色）
+      // 小扇区：先收集，末尾统一碰撞规避后输出引导线
       const x1 = cx + (r+sw/2+2)*Math.cos(mid), y1 = cy + (r+sw/2+2)*Math.sin(mid);
-      const ext = 15 + (smallIdx%2)*9;   // 相邻小扇区引导线长短交替，防标注相撞
-      const x2 = clampX(cx + (r+sw/2+ext)*Math.cos(mid)), y2 = clampY(cy + (r+sw/2+ext)*Math.sin(mid));
-      const right = Math.cos(mid) >= 0;
-      smallIdx++;
-      labs += `<polyline points="${clampX(x1).toFixed(1)},${clampY(y1).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="${it.color}" stroke-width="1"/>`;
-      labs += `<text x="${clampX(x2 + (right?3:-3)).toFixed(1)}" y="${clampY(y2+3).toFixed(1)}" font-size="9.5" font-weight="600" fill="${it.color}" text-anchor="${right?'start':'end'}">${it.pct.toFixed(1)}%</text>`;
+      leaders.push({x1, y1, mid, color: it.color, txt: it.pct.toFixed(1)+'%'});
     }
     cum += len;
+  });
+  // 引导线标注：按角度排序 + 基于估算文字包围盒的碰撞规避（先沿径向外推，再垂直错开），防相邻文字交叉重叠
+  leaders.sort((a,b) => a.mid - b.mid);
+  const LW = 36, LH = 13;   // fs9 百分比文本估算宽高（偏保守，宁错开勿相触）
+  leaders.forEach((L,i) => { L.ext = 16 + i*14; L.tx = 0; L.ty = (i%2 ? 6 : 0); });
+  const place = L => {
+    let x2 = cx + (r+sw/2+L.ext)*Math.cos(L.mid) + L.tx;
+    let y2 = cy + (r+sw/2+L.ext)*Math.sin(L.mid) + L.ty;
+    // 文字整体随锚点侧移，估算包围盒以文字左上角为基准
+    const right = Math.cos(L.mid) >= 0;
+    const tx = right ? x2 + 3 : x2 - 3 - LW;
+    const ty = y2 + 3 - LH/2;
+    return {x2, y2, tx: clampX(tx), ty: clampY(ty), right};
+  };
+  const overlap = (a,b) => a.tx < b.tx+LW && a.tx+LW > b.tx && a.ty < b.ty+LH && a.ty+LH > b.ty;
+  for(let pass=0; pass<5; pass++){
+    const boxes = leaders.map(place);
+    let fixed = true;
+    for(let i=0;i<leaders.length;i++) for(let j=i+1;j<leaders.length;j++){
+      if(overlap(boxes[i], boxes[j])){
+        fixed = false;
+        if(leaders[j].ext < 66){ leaders[j].ext += 12; }
+        else{ leaders[j].ty += (Math.sin(leaders[j].mid) < 0 ? 15 : -15); }
+        boxes[j] = place(leaders[j]);
+      }
+    }
+    if(fixed) break;
+  }
+  // 兜底：垂直错开仍相触的，沿切向水平分离
+  for(let pass=0; pass<3; pass++){
+    const boxes = leaders.map(place);
+    let fixed = true;
+    for(let i=0;i<leaders.length;i++) for(let j=i+1;j<leaders.length;j++){
+      if(overlap(boxes[i], boxes[j])){
+        fixed = false;
+        leaders[j].tx += (Math.cos(leaders[j].mid) >= 0 ? 22 : -22);
+        boxes[j] = place(leaders[j]);
+      }
+    }
+    if(fixed) break;
+  }
+  // 顶部聚集（≥2 个引导线落在上半区）：改竖直列式布局——标签按角度序纵向等距排列在饼的左上/右上列，折线直连，从根上杜绝交叉重叠
+  const uppers = leaders.filter(L => Math.sin(L.mid) < -0.15);
+  const stacked = uppers.length >= 2;
+  if(stacked){
+    uppers.sort((a,b) => Math.sin(a.mid) - Math.sin(b.mid));   // 物理最高者（sin 最小）排最上，折线呈扇形不交叉
+    const yStart = Math.min(...uppers.map(L => cy + (r+sw/2+18)*Math.sin(L.mid)));
+    uppers.forEach((L,i) => {
+      L.stackY = clampY(yStart + 4 + i*(LH+3.5));
+      L.stacked = true;
+    });
+    // 下半区引导线避免与列重叠：向左/右让位
+    leaders.filter(L => !L.stacked && Math.abs(Math.cos(L.mid)) < 0.5).forEach(L => { L.tx = Math.cos(L.mid) >= 0 ? 26 : -26; });
+  }
+  leaders.forEach(L => {
+    if(L.stacked){
+      const right = Math.cos(L.mid) >= 0;
+      const lx = right ? W-8 : 8;
+      labs += `<polyline points="${clampX(L.x1).toFixed(1)},${clampY(L.y1).toFixed(1)} ${lx},${L.stackY}" fill="none" stroke="${L.color}" stroke-width="1"/>`;
+      labs += `<text x="${right ? lx-4 : lx+4}" y="${(L.stackY+3).toFixed(1)}" font-size="9" font-weight="600" fill="${L.color}" text-anchor="${right?'end':'start'}">${L.txt}</text>`;
+      return;
+    }
+    const {x2, y2, tx, ty, right} = place(L);
+    labs += `<polyline points="${clampX(L.x1).toFixed(1)},${clampY(L.y1).toFixed(1)} ${clampX(x2).toFixed(1)},${clampY(y2).toFixed(1)}" fill="none" stroke="${L.color}" stroke-width="1"/>`;
+    labs += `<text x="${(tx + (right?0:LW)).toFixed(1)}" y="${(ty + LH/2 + 3).toFixed(1)}" font-size="9" font-weight="600" fill="${L.color}" text-anchor="${right?'start':'end'}">${L.txt}</text>`;
   });
   const ctv = unit === '亿' ? (total/10000).toFixed(1)+'亿' : total.toLocaleString();
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:300px;display:block;margin:0 auto">${segs}${labs}<text x="${cx}" y="${cy-3}" font-size="15" font-weight="700" fill="#26324a" text-anchor="middle">${ctv}</text><text x="${cx}" y="${cy+14}" font-size="9.5" fill="#8a94a3" text-anchor="middle">${unit==='亿'?'披露金额(万元)':'中标次数(条)'}</text></svg>`;

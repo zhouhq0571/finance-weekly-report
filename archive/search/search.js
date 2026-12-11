@@ -175,16 +175,29 @@
       listEl.innerHTML = '<div class="fws-empty">索引载入失败：本地双击打开（file://）时浏览器禁止读取索引文件——请通过本地服务/部署URL访问；如索引文件缺失请重新构建 archive/search/manifest.json</div>';
     });
   }
+  // 12-11 分片 URL 级去重：合并大分片多期共用一文件，只 fetch/解析一次
+  var shardFiles = {};
+  function fetchShardFile(fname) {
+    if (!shardFiles[fname]) shardFiles[fname] = fetchJSON(CFG.base + 'archive/search/' + fname);
+    return shardFiles[fname];
+  }
+  function normItems(g) {
+    g.items.forEach(function (it) {
+      it._nt = normMap(it.t || '');
+      it._nc = normMap(it.c || '');
+    });
+    return g;
+  }
   function loadShard(issue) {
     if (shards[issue.id]) return Promise.resolve(shards[issue.id]);
     if (!issue.shard) return Promise.resolve(null);
-    return fetchJSON(CFG.base + 'archive/search/' + issue.shard).then(function (d) {
-      d.items.forEach(function (it) {
-        it._nt = normMap(it.t || '');
-        it._nc = normMap(it.c || '');
-      });
-      shards[issue.id] = d;
-      return d;
+    return fetchShardFile(issue.shard).then(function (d) {
+      if (d.groups) { // 合并大分片格式：按组铺入 issue 级缓存
+        d.groups.forEach(function (g) { if (!shards[g.id]) shards[g.id] = normItems(g); });
+      } else { // 旧单期格式兼容
+        shards[issue.id] = normItems(d);
+      }
+      return shards[issue.id] || null;
     }).catch(function () { return null; });
   }
 

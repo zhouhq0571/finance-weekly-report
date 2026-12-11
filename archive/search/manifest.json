@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-11-30T01:55:09",
+ "builtAt": "2026-12-11T18:06:22",
  "issues": [
   {
    "id": "current",
@@ -15,7 +15,7 @@
   {
    "id": "1116-1129",
    "label": "2026年11月16日-11月29日",
-   "shard": "idx_1116-1129.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-11-16_11-29.html",
    "pdfUrl": "https://www.kdocs.cn/l/cbcmjalPKvDk",
    "level": "html",
@@ -26,7 +26,7 @@
   {
    "id": "1102-1116",
    "label": "2026年11月2日-11月16日",
-   "shard": "idx_1102-1116.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-11-02_11-16.html",
    "pdfUrl": "https://www.kdocs.cn/l/cqcC99mES6gz",
    "level": "html",
@@ -37,7 +37,7 @@
   {
    "id": "1017-1102",
    "label": "2026年10月17日-11月2日",
-   "shard": "idx_1017-1102.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-10-17_11-02.html",
    "pdfUrl": "https://www.kdocs.cn/l/ci1AUC1f4G9F",
    "level": "html",
@@ -48,7 +48,7 @@
   {
    "id": "1001-1019",
    "label": "2026年10月1日-10月19日",
-   "shard": "idx_1001-1019.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-10-01_10-19.html",
    "pdfUrl": "https://www.kdocs.cn/l/co0IgNZNgPML",
    "level": "html",
@@ -59,7 +59,7 @@
   {
    "id": "0919-0930",
    "label": "2026年9月19日-9月30日",
-   "shard": "idx_0919-0930.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-09-19_09-30.html",
    "pdfUrl": "https://www.kdocs.cn/l/cbiFRsOsIyyp",
    "level": "html",
@@ -70,7 +70,7 @@
   {
    "id": "eb1c2f5a5",
    "label": "金融行业要闻 · 2026Q3 季报",
-   "shard": "idx_eb1c2f5a5.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-07-01_2026-09-30_季报.html",
    "pdfUrl": "https://www.kdocs.cn/l/cmruue7V0T7U",
    "level": "html",
@@ -81,7 +81,7 @@
   {
    "id": "1d9a01771",
    "label": "金融行业要闻·2026年9月月报",
-   "shard": "idx_1d9a01771.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-09_月报.html",
    "pdfUrl": "https://www.kdocs.cn/l/cmEc5XHMhVSI",
    "level": "html",
@@ -92,7 +92,7 @@
   {
    "id": "0912-0921",
    "label": "2026年9月12日-9月21日",
-   "shard": "idx_0912-0921.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-09-12_09-21.html",
    "pdfUrl": "https://www.kdocs.cn/l/cgUNVB7MNuCQ",
    "level": "html",
@@ -103,7 +103,7 @@
   {
    "id": "0905-0914",
    "label": "2026年9月5日-9月14日",
-   "shard": "idx_0905-0914.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-09-05_09-14.html",
    "pdfUrl": "https://www.kdocs.cn/l/cmD0xcBXj7HN",
    "level": "html",
@@ -114,7 +114,7 @@
   {
    "id": "0829-0907",
    "label": "2026年8月29日-9月7日",
-   "shard": "idx_0829-0907.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-08-29_09-07.html",
    "pdfUrl": "https://www.kdocs.cn/l/cuVTXSlFbwy6",
    "level": "html",
@@ -125,7 +125,7 @@
   {
    "id": "0822-0831",
    "label": "2026年8月22日-8月31日",
-   "shard": "idx_0822-0831.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-08-22_08-31.html",
    "pdfUrl": "https://www.kdocs.cn/l/cniZfBLopIwJ",
    "level": "html",
@@ -136,7 +136,7 @@
   {
    "id": "0815-0824",
    "label": "2026年8月15日-8月24日",
-   "shard": "idx_0815-0824.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-08-15_08-24.html",
    "pdfUrl": "https://www.kdocs.cn/l/cmLYyB3htyc8",
    "level": "html",
@@ -147,7 +147,7 @@
   {
    "id": "0808-0817",
    "label": "2026年8月8日-8月17日",
-   "shard": "idx_0808-0817.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-08-08_08-17.html",
    "pdfUrl": "https://www.kdocs.cn/l/chhztSO9HXBU",
    "level": "html",
@@ -158,7 +158,7 @@
   {
    "id": "0801-0810",
    "label": "2026年8月1日-8月10日",
-   "shard": "idx_0801-0810.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-08-01_08-10.html",
    "pdfUrl": "https://www.kdocs.cn/l/ckjiWG7Cw1ng",
    "level": "html",
@@ -169,7 +169,7 @@
   {
    "id": "0725-0803",
    "label": "2026年7月25日-8月3日",
-   "shard": "idx_0725-0803.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": "archive/files/2026-07-25_08-03.html",
    "pdfUrl": "https://www.kdocs.cn/l/csjRIJm9MHdG",
    "level": "html",
@@ -180,7 +180,7 @@
   {
    "id": "0718-0727",
    "label": "2026年7月18日-7月27日",
-   "shard": "idx_0718-0727.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/clDExZajrYEy",
    "level": "pdf",
@@ -191,7 +191,7 @@
   {
    "id": "0711-0720",
    "label": "2026年7月11日-7月20日",
-   "shard": "idx_0711-0720.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/cdXUqGlxaNIb",
    "level": "pdf",
@@ -202,7 +202,7 @@
   {
    "id": "0704-0713",
    "label": "2026年7月4日-7月13日",
-   "shard": "idx_0704-0713.json",
+   "shard": "idx_g2026h2.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/cmF7CAsZRc9P",
    "level": "pdf",
@@ -213,7 +213,7 @@
   {
    "id": "0627-0706",
    "label": "2026年6月27日-7月6日",
-   "shard": "idx_0627-0706.json",
+   "shard": "idx_g2026h1.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/ceUBO9S1o93f",
    "level": "pdf",
@@ -224,7 +224,7 @@
   {
    "id": "0620-0629",
    "label": "2026年6月20日-6月29日",
-   "shard": "idx_0620-0629.json",
+   "shard": "idx_g2026h1.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/calayqgU9sVb",
    "level": "pdf",
@@ -235,7 +235,7 @@
   {
    "id": "0612-0621",
    "label": "2026年6月12日-6月21日",
-   "shard": "idx_0612-0621.json",
+   "shard": "idx_g2026h1.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/cpfAxSHPLpHh",
    "level": "pdf",
@@ -246,7 +246,7 @@
   {
    "id": "0601-0615",
    "label": "2026年6月1日-6月15日",
-   "shard": "idx_0601-0615.json",
+   "shard": "idx_g2026h1.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/cmjtn6fCFUMm",
    "level": "pdf",
@@ -257,7 +257,7 @@
   {
    "id": "0525-0601",
    "label": "2026年5月25日-6月1日",
-   "shard": "idx_0525-0601.json",
+   "shard": "idx_g2026h1.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/cqOIptRLPO1g",
    "level": "pdf",
@@ -268,7 +268,7 @@
   {
    "id": "0518-0525",
    "label": "2026年5月18日-5月25日",
-   "shard": "idx_0518-0525.json",
+   "shard": "idx_g2026h1.json",
    "htmlUrl": null,
    "pdfUrl": "https://www.kdocs.cn/l/cbrPMhrjvvB4",
    "level": "pdf",

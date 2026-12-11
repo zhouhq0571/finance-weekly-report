@@ -412,7 +412,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="e53ccc7e22c6faa3a475a5541056770bc59ec49157790f17477040c33dac10f6" data-fp="60082d0eeceece0a145fa377a63128fa1ed6b595e74c672fabb738c42a0cd9e9">
+<body data-payload-sha="e53ccc7e22c6faa3a475a5541056770bc59ec49157790f17477040c33dac10f6" data-fp="1b88f8ac9400c41218eeb7c88962bb619d2074f038646ee16ebb7d5b65ba4f2e">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -2146,8 +2146,7 @@ function initNewsTab(){
     const onAck = (n) => {
       if(acked || n !== nonce) return;
       acked = true;
-      if(typeof toast==='function') toast('已在打开的周报标签页中检索');
-    };
+      if(typeof toast==='function') toast('已在打开的周报标签页中检索');    };
     const onBC = (e) => { const d = e.data || {}; if(d.type === 'fws-ack') onAck(d.nonce); };
     const onLS = (e) => {
       if(e.key !== 'fws_direct_ack' || !e.newValue) return;
@@ -2161,7 +2160,10 @@ function initNewsTab(){
     try { localStorage.setItem('fws_direct_cmd', JSON.stringify({ type: 'fws-search', q, scope, nonce })); } catch(_){}
     setTimeout(() => {
       cleanup();
-      if(!acked) window.open(url, '_blank');
+      if(!acked){
+        if(typeof toast==='function') toast('已在新标签打开；若周报页已在其他标签打开，刷新该页一次后即可就地复用', 5000);
+        window.open(url, '_blank');
+      }
     }, 1200);
   };
   const g = document.getElementById('nwGo'); if(g) g.onclick = go;

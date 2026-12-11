@@ -412,7 +412,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="e53ccc7e22c6faa3a475a5541056770bc59ec49157790f17477040c33dac10f6" data-fp="14dbfc9079c57f92dac289cc103594205ef02c85d9962245a97262db520f6574">
+<body data-payload-sha="e53ccc7e22c6faa3a475a5541056770bc59ec49157790f17477040c33dac10f6" data-fp="60082d0eeceece0a145fa377a63128fa1ed6b595e74c672fabb738c42a0cd9e9">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -2123,8 +2123,10 @@ function initQPane(){
   if(!__qInited){ __qInited = true; runQuery(0); }
 }
 
-/* 12-11 新闻检索 tab（周老师 17:17 修正版）：UI 复刻 FWS 对话框；跳转优先 BroadcastChannel 复用已开的
-   周报标签页（同源消息通道，1.2s 等 ack），无 ack 或浏览器不支持再 window.open 带参直达。 */
+/* 12-11 新闻检索 tab（晚：双通道复用修正）。UI 复刻 FWS 对话框；跳转优先复用已开的周报标签页：
+   BroadcastChannel + localStorage storage 事件双通道并列发 {type:'fws-search',q,scope,nonce}，
+   任一通路 1.2s 内收到带同 nonce 的 fws-ack 即不新开标签；均无 ack 才 window.open 带参直达。
+   （widget 宿主跨源时两通道均不可达=必然开新标签，属浏览器安全边界，无解。） */
 var __nwBC = ('BroadcastChannel' in window) ? new BroadcastChannel('fws_direct') : null;
 function initNewsTab(){
   const wrap = document.getElementById('nwScope'); if(!wrap || wrap._bound) return;
@@ -2135,19 +2137,32 @@ function initNewsTab(){
     scope = b.dataset.s;
     nwBtns.forEach(x => { x.classList.toggle('on', x.dataset.s === scope); });
   };});
+  const FALLBACK = () => 'https://zhouhq0571.github.io/finance-weekly-report/index.html?fwsopen=1&fwsscope=' + scope;
   const go = () => {
     const q = (document.getElementById('nwQ').value || '').trim();
-    if(__nwBC){
-      let acked = false;
-      const timer = setTimeout(() => {
-        if(acked) return;
-        window.open('https://zhouhq0571.github.io/finance-weekly-report/index.html?fwsopen=1&fwsscope=' + scope + (q ? ('&fwsq=' + encodeURIComponent(q)) : ''), '_blank');
-      }, 1200);
-      __nwBC.onmessage = (e) => { if((e.data||{}).type === 'fws-ack'){ acked = true; clearTimeout(timer); if(typeof toast==='function') toast('已在打开的周报标签页中检索'); } };
-      __nwBC.postMessage({ type: 'fws-search', q, scope });
-    }else{
-      window.open('https://zhouhq0571.github.io/finance-weekly-report/index.html?fwsopen=1&fwsscope=' + scope + (q ? ('&fwsq=' + encodeURIComponent(q)) : ''), '_blank');
-    }
+    const url = FALLBACK() + (q ? ('&fwsq=' + encodeURIComponent(q)) : '');
+    const nonce = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    let acked = false;
+    const onAck = (n) => {
+      if(acked || n !== nonce) return;
+      acked = true;
+      if(typeof toast==='function') toast('已在打开的周报标签页中检索');
+    };
+    const onBC = (e) => { const d = e.data || {}; if(d.type === 'fws-ack') onAck(d.nonce); };
+    const onLS = (e) => {
+      if(e.key !== 'fws_direct_ack' || !e.newValue) return;
+      let d; try { d = JSON.parse(e.newValue); } catch(_) { return; }
+      if(d && d.nonce) onAck(d.nonce);
+    };
+    if(__nwBC) __nwBC.onmessage = onBC;
+    window.addEventListener('storage', onLS);
+    const cleanup = () => { window.removeEventListener('storage', onLS); };
+    if(__nwBC){ try { __nwBC.postMessage({ type: 'fws-search', q, scope, nonce }); } catch(_){} }
+    try { localStorage.setItem('fws_direct_cmd', JSON.stringify({ type: 'fws-search', q, scope, nonce })); } catch(_){}
+    setTimeout(() => {
+      cleanup();
+      if(!acked) window.open(url, '_blank');
+    }, 1200);
   };
   const g = document.getElementById('nwGo'); if(g) g.onclick = go;
   const inp = document.getElementById('nwQ'); if(inp) inp.addEventListener('keydown', e => { if(e.key === 'Enter') go(); });

@@ -189,7 +189,7 @@
   }
 
   /* ---------- 搜索 ---------- */
-  var timer = null;
+  var timer = null, genGuard = 0;
   function run() {
     clearTimeout(timer);
     timer = setTimeout(execSearch, 120);
@@ -205,12 +205,16 @@
       return scope === 'issue' ? i.id === CFG.currentId : true;
     });
     listEl.innerHTML = '<div class="fws-loading">检索中…</div>';
-    Promise.all(targets.map(loadShard)).then(function () {
-      var out = [];
-      targets.forEach(function (iss) {
+    // 12-11 渐进式检索：分片随到随扫随渲染，首个结果不再等全部分片（慢网络下避免长时间空白）
+    genGuard++;
+    var myGen = genGuard, doneN = 0, out = [];
+    countEl.textContent = '0 / ' + targets.length + ' 期';
+    var onShard = function (iss) {
+      return function () {
+        if (myGen !== genGuard) return;
+        doneN++;
         var d = shards[iss.id];
-        if (!d) return;
-        d.items.forEach(function (it) {
+        if (d) d.items.forEach(function (it) {
           var score = 0, ok = true, firstPos = null;
           for (var gi = 0; gi < groups.length; gi++) {
             var g = groups[gi], hitT = false, hitC = false, pos = -1;
@@ -226,9 +230,13 @@
           }
           if (ok) out.push({ iss: iss, it: it, score: score, pos: firstPos });
         });
-      });
-      out.sort(function (a, b) { return b.score - a.score; });
-      render(out.slice(0, 60), groups, out.length);
+        out.sort(function (a, b) { return b.score - a.score; });
+        var prog = doneN < targets.length ? ('检索中 ' + doneN + '/' + targets.length + ' 期 · 暂 ' + out.length + ' 条') : null;
+        render(out.slice(0, 60), groups, out.length, prog);
+      };
+    };
+    targets.forEach(function (iss) {
+      loadShard(iss).then(onShard(iss), onShard(iss)); // 失败分片也算扫过，避免计数卡死
     });
   }
 
@@ -262,8 +270,13 @@
   }
   function escapeHtml(s) { return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-  function render(rows, groups, totalCount) {
+  function render(rows, groups, totalCount, prog) {
     results = rows; sel = rows.length ? 0 : -1;
+    if (prog && !rows.length) { // 渐进检索中且暂无命中：保持加载态，勿提前报"未找到"
+      listEl.innerHTML = '<div class="fws-loading">检索中…</div>';
+      countEl.textContent = prog;
+      return;
+    }
     if (!rows.length) {
       listEl.innerHTML = '<div class="fws-empty">未找到「' + escapeHtml(input.value.trim()) + '」相关内容<br>' +
         (scope === 'issue' ? '试试切换到「全部」范围，或减少关键词' : '试试更短的关键词，或用机构简称（如"浦发"）') + '</div>';
@@ -287,7 +300,7 @@
         '</a>';
     });
     listEl.innerHTML = html;
-    countEl.textContent = '共 ' + totalCount + ' 条结果' + (totalCount > rows.length ? '（显示前' + rows.length + '条）' : '');
+    countEl.textContent = prog || ('共 ' + totalCount + ' 条结果' + (totalCount > rows.length ? '（显示前' + rows.length + '条）' : ''));
     Array.prototype.forEach.call(listEl.querySelectorAll('.fws-item'), function (el) {
       el.addEventListener('click', function () { jumpTo(+el.dataset.i); });
       el.addEventListener('mousemove', function () { setSel(+el.dataset.i); });

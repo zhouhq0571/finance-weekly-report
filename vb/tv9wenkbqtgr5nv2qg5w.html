@@ -1086,11 +1086,13 @@ function donutSvg(items, total, unit){
     segs += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-width="${sw}" stroke-dasharray="${len.toFixed(1)} ${(C-len).toFixed(1)}" stroke-dashoffset="${(-cum).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"><title>${esc(it.name)} ${it.pct.toFixed(1)}%</title></circle>`;
     const mid = (cum + len/2) / C * 2 * Math.PI - Math.PI/2;
     const px = cx + r*Math.cos(mid), py = cy + r*Math.sin(mid);
-    if(it.pct >= 4){
-      // 环上标注：字号三档自适应 + 沿弧切线旋转（窄扇区不径向溢出；左侧倒置扇区翻转 180° 保持阅读方向）
-      const fs = it.pct >= 15 ? 10.5 : (it.pct >= 8 ? 9 : 8);
-      const deg = mid*180/Math.PI + 90 + (Math.cos(mid) < 0 ? 180 : 0);
-      labs += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" font-size="${fs}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle" transform="rotate(${deg.toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)})">${it.pct.toFixed(1)}%</text>`;
+    // 水平标注可读性最佳：字号按扇区弧弦长自适应（文本宽≈3em），能放下(≥8pt)就水平白字直标，放不下走引导线
+    const theta = it.pct/100 * 2 * Math.PI;
+    const chord = 2 * r * Math.sin(Math.min(theta, Math.PI)/2);
+    const fsFit = chord * 0.92 / 3.0;
+    if(fsFit >= 8){
+      const fs = Math.min(10.5, fsFit);
+      labs += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" font-size="${fs.toFixed(1)}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${it.pct.toFixed(1)}%</text>`;
     }else{
       // 小扇区：先收集，末尾统一碰撞规避后输出引导线
       const x1 = cx + (r+sw/2+2)*Math.cos(mid), y1 = cy + (r+sw/2+2)*Math.sin(mid);
@@ -1155,7 +1157,9 @@ function donutSvg(items, total, unit){
     if(L.stacked){
       const right = Math.cos(L.mid) >= 0;
       const lx = right ? W-8 : 8;
-      labs += `<polyline points="${clampX(L.x1).toFixed(1)},${clampY(L.y1).toFixed(1)} ${lx},${L.stackY}" fill="none" stroke="${L.color}" stroke-width="1"/>`;
+      const tw = L.txt.length * 6;   // fs9 文本估算宽：引导线必须止于文字靠饼侧边缘，禁穿字（删除线事故根修）
+      const edgeX = right ? (lx-4-tw-2) : (lx+4+tw+2);
+      labs += `<polyline points="${clampX(L.x1).toFixed(1)},${clampY(L.y1).toFixed(1)} ${edgeX},${L.stackY}" fill="none" stroke="${L.color}" stroke-width="1"/>`;
       labs += `<text x="${right ? lx-4 : lx+4}" y="${(L.stackY+3).toFixed(1)}" font-size="9" font-weight="600" fill="${L.color}" text-anchor="${right?'end':'start'}">${L.txt}</text>`;
       return;
     }

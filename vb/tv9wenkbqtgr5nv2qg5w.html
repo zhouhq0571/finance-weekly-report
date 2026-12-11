@@ -1076,19 +1076,32 @@ function indAgg(){
   return IND_CACHE;
 }
 function donutSvg(items, total, unit){
-  const W = 200, H = 200, cx = 100, cy = 100, r = 74, C = 2*Math.PI*r;
+  const W = 220, H = 220, cx = 110, cy = 110, r = 70, sw = 34, C = 2*Math.PI*r;
   let cum = 0, segs = '', labs = '';
+  let smallIdx = 0;
   items.forEach(it => {
     const len = Math.max(it.pct, 0.4) / 100 * C;   // 最小0.4%弧长防零宽扇区
-    segs += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-width="36" stroke-dasharray="${len.toFixed(1)} ${(C-len).toFixed(1)}" stroke-dashoffset="${(-cum).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"><title>${esc(it.name)} ${it.pct.toFixed(1)}%</title></circle>`;
-    if(it.pct >= 3){   // 扇区上直标百分比（≥3%才标，碎小扇区由图例/备注承载）
-      const mid = (cum + len/2) / C * 2 * Math.PI - Math.PI/2;
-      labs += `<text x="${(cx + r*Math.cos(mid)).toFixed(1)}" y="${(cy + r*Math.sin(mid)).toFixed(1)}" font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${it.pct.toFixed(1)}%</text>`;
+    segs += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-width="${sw}" stroke-dasharray="${len.toFixed(1)} ${(C-len).toFixed(1)}" stroke-dashoffset="${(-cum).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"><title>${esc(it.name)} ${it.pct.toFixed(1)}%</title></circle>`;
+    const mid = (cum + len/2) / C * 2 * Math.PI - Math.PI/2;
+    const px = cx + r*Math.cos(mid), py = cy + r*Math.sin(mid);
+    if(it.pct >= 4){
+      // 大扇区：环上直标白字（字号自适应扇区大小）
+      const fs = it.pct >= 10 ? 11.5 : 9.5;
+      labs += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" font-size="${fs}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${it.pct.toFixed(1)}%</text>`;
+    }else{
+      // 小扇区：引导线引至环外标注（文字取扇区色）
+      const x1 = cx + (r+sw/2+2)*Math.cos(mid), y1 = cy + (r+sw/2+2)*Math.sin(mid);
+      const ext = 15 + (smallIdx%2)*9;   // 相邻小扇区引导线长短交替，防标注相撞
+      const x2 = cx + (r+sw/2+ext)*Math.cos(mid), y2 = cy + (r+sw/2+ext)*Math.sin(mid);
+      const right = Math.cos(mid) >= 0;
+      smallIdx++;
+      labs += `<polyline points="${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="${it.color}" stroke-width="1"/>`;
+      labs += `<text x="${(x2 + (right?3:-3)).toFixed(1)}" y="${(y2+3).toFixed(1)}" font-size="9.5" font-weight="600" fill="${it.color}" text-anchor="${right?'start':'end'}">${it.pct.toFixed(1)}%</text>`;
     }
     cum += len;
   });
   const ctv = unit === '亿' ? (total/10000).toFixed(1)+'亿' : total.toLocaleString();
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:230px;display:block;margin:0 auto">${segs}${labs}<text x="${cx}" y="${cy-3}" font-size="16" font-weight="700" fill="#26324a" text-anchor="middle">${ctv}</text><text x="${cx}" y="${cy+15}" font-size="10" fill="#8a94a3" text-anchor="middle">${unit==='亿'?'披露金额(万元)':'中标次数(条)'}</text></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:230px;display:block;margin:0 auto">${segs}${labs}<text x="${cx}" y="${cy-3}" font-size="15" font-weight="700" fill="#26324a" text-anchor="middle">${ctv}</text><text x="${cx}" y="${cy+14}" font-size="9.5" fill="#8a94a3" text-anchor="middle">${unit==='亿'?'披露金额(万元)':'中标次数(条)'}</text></svg>`;
 }
 function renderIndCharts(){
   if(!DET || !document.getElementById('indBox1')) return;
@@ -1096,7 +1109,7 @@ function renderIndCharts(){
   const rows = order.map(k => ({k, c:A.cnt[k]||0, a:A.amt[k]||0})).filter(r => r.c > 0 || r.a > 0);
   $('#indSub').textContent = `2026 年度累计 · 含在途/暂存库 ${A.ic} 条 / ${fmtWan(A.ia)} · 全量 ${A.tC} 条`;
   const fmtYi = v => v >= 10000 ? (v/10000).toFixed(1)+'亿' : Math.round(v)+'万';
-  const W = 560, H = 232, padL = 46, padR = 40, padT = 16, padB = 40;
+  const W = 560, H = 320, padL = 46, padR = 40, padT = 18, padB = 44;
   const plotH = H - padT - padB, n = Math.max(rows.length, 1);
   const bw2 = (W - padL - padR) / n;
   const maxA = Math.max(...rows.map(r => r.a), 1), maxC = Math.max(...rows.map(r => r.c), 1) * 1.15;

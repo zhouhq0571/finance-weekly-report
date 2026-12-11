@@ -113,6 +113,11 @@ tr:hover .cmp,.cmp.on{opacity:1}
 .chart-legend button.clr{border-color:#f3c1c1;color:#c0392b;background:#fff5f5}
 /* 2026-12-11 行业三图区：桌面三列横排，窄屏整区横滑（不硬挤） */
 .indrow{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
+.indrow.single{grid-template-columns:1fr}
+/* 2026-12-11 需求2：概览顶部行业子看板切换条 */
+.ovindbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.ovindlab{font-size:12.5px;font-weight:700;color:#26324a;flex:none}
+.ovindhint{font-size:11.5px;color:var(--ink3)}
 .indcell{background:#fbfcfe;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;display:flex;flex-direction:column}
 .indcell>[id^="indBox"]{flex:1;display:flex;flex-direction:column;justify-content:center}
 .indcell h4{margin:0 0 2px;font-size:12.5px;color:var(--ink)}
@@ -407,7 +412,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="697618c35e9cd271ff943caac8653d29763442a136633bf9f2b0295d1e2d2839" data-fp="533a2c8a554e6b893cbfe9073e9cb2c35200589d803aed4999444e94e6ebc9ce">
+<body data-payload-sha="697618c35e9cd271ff943caac8653d29763442a136633bf9f2b0295d1e2d2839" data-fp="7a430bd7cee2381dfd1237683806df9d65af9c71668c39c71dc109b10f4b548e">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -446,6 +451,13 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 
     <!-- 概览 -->
     <section class="pane on" id="pOv">
+      <!-- 2026-12-11 周老师钦定需求2：行业子看板切换器（空=全行业=默认态；显式切换后本机记忆）。
+           影响范围=概览全页（KPI/趋势/排行/对比线同口径重算）；厂商明细/项目检索/导出不过滤（避免双口径误导） -->
+      <div class="ovindbar">
+        <span class="ovindlab">行业子看板</span>
+        <div class="indsel" style="flex:none;min-width:170px;max-width:280px"><button type="button" id="ovIndBtn" title="概览全页行业过滤：KPI/趋势图/厂商排行/置顶与临时对比线均按所选行业重算；厂商明细、项目检索、导出不受此过滤影响">全行业</button><div class="indpop" id="ovIndPop"></div></div>
+        <span class="ovindhint">空=全行业（默认）· 多选为 OR 并集 · 切换后本机记忆</span>
+      </div>
       <div class="card">
         <div class="chd"><h3>各期中标金额趋势</h3>
           <div class="chart-legend" id="trendLegend">
@@ -458,10 +470,10 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
       <!-- 2026-12-11 周老师钦定：行业年度累计三图（数据含在途/暂存库，明细条目 ind 字段聚合） -->
       <div class="card">
         <div class="chd"><h3>行业年度累计中标</h3><span style="font-size:11.5px;color:var(--ink3)" id="indSub"></span></div>
-        <div class="cbd indrow">
-          <div class="indcell"><h4>行业中标规模</h4><div id="indBox1"></div><div class="indnote" id="indNote1"></div></div>
-          <div class="indcell"><h4>行业金额占比</h4><div id="indBox2"></div><div class="indnote" id="indNote2"></div></div>
-          <div class="indcell"><h4>行业次数占比</h4><div id="indBox3"></div><div class="indnote" id="indNote3"></div></div>
+        <div class="cbd indrow" id="indRow">
+          <div class="indcell" id="indCell1"><h4 id="indCell1T">行业中标规模</h4><div id="indBox1"></div><div class="indnote" id="indNote1"></div></div>
+          <div class="indcell" id="indCell2"><h4>行业金额占比</h4><div id="indBox2"></div><div class="indnote" id="indNote2"></div></div>
+          <div class="indcell" id="indCell3"><h4>行业次数占比</h4><div id="indBox3"></div><div class="indnote" id="indNote3"></div></div>
         </div>
       </div>
       <div class="card">
@@ -921,7 +933,10 @@ function setDet(det){
   const el = $('#cDet'); if(el) el.textContent = nz(DET.vendors) + ' 家';
 
   // 2026-12-11 行业年度累计三图：明细就绪即渲染（boot 直载与 ensureDet 迟载两条路径共用）
-  IND_CACHE = null; try{ renderIndCharts(); }catch(e){ console.warn('indCharts', e); }
+  // 需求2：det 刷新同时失效行业子看板视图缓存；处于行业态时概览三件套一并重绘（数字终态一致）
+  IND_CACHE = null; __ovView = null;
+  if(ovIndOn()){ try{ renderMeta(); renderChart(); renderOv(); }catch(e){ console.warn('ovInd repaint', e); } }
+  try{ renderIndCharts(); }catch(e){ console.warn('indCharts', e); }
 }
 let __detP = null;
 function ensureDet(){
@@ -956,6 +971,57 @@ const INDUSTRIES = ['监管与基础设施','银行','理财子','信托','证�
 const __qIndSet = new Set();   // 项目检索
 const __dIndSet = new Set();   // 厂商抽屉
 let __dqState = { items: [], name: '' };   // 抽屉状态（同前置：即刻执行路径可达）
+/* ================= 行业子看板（2026-12-11 周老师钦定需求2：概览全页行业过滤） =================
+   客户端过滤式：全部态（默认，首次登录即此态）走原 ov 预聚合快路径，数字与既有看板零漂移；
+   行业态由 det 明细实时聚合成"伪 OV 视图"（KPI/趋势/排行/置顶/临时对比线同口径重算，
+   排版与全行业完全一致）；厂商明细/项目检索/导出不过滤（避免双口径误导）。 */
+const OV_IND_KEY = 'vb_inds_v1';
+const __ovIndSet = new Set((() => {
+  try{ const a = JSON.parse(localStorage.getItem(OV_IND_KEY)); return Array.isArray(a) ? a.filter(x => INDUSTRIES.includes(x)) : []; }
+  catch(e){ return []; }
+})());
+let __ovView = null;   // 行业态视图缓存（det 未就绪/过滤器变更时置空重建）
+const ovIndOn = () => __ovIndSet.size > 0;
+function ovIndSave(){ try{ localStorage.setItem(OV_IND_KEY, JSON.stringify([...__ovIndSet])); }catch(e){} }
+function buildOvView(){
+  const nP = (OV.periods||[]).length;
+  const totAmt = new Array(nP).fill(0), totCnt = new Array(nP).fill(0);
+  const map = {};
+  let tC = 0, tA = 0, dC = 0;
+  (DET.vendors||[]).forEach(v => {
+    const ap = new Array(nP).fill(0), cp = new Array(nP).fill(0);
+    let c = 0, a = 0;
+    (v.items||[]).forEach(x => {
+      if(!__ovIndSet.has(x.ind || '其他')) return;
+      c++; a += (+x.amt || 0); if(x.amt) dC++;
+      if(x.pi >= 0 && x.pi < nP){ cp[x.pi]++; ap[x.pi] += (+x.amt || 0); }
+    });
+    if(!c) return;   // 该行业无中标记录的厂商不入子看板（含全零行）
+    const ov = OVMAP[v.n] || {};
+    map[v.n] = { n: v.n, full: v.full || ov.full || '', g: ov.g !== undefined ? ov.g : v.g, g2: ov.g2 || v.g2, c, a, ap, cp };
+  });
+  const vendors = Object.values(map);
+  vendors.forEach(v => { v.ap.forEach((x,i) => totAmt[i] += x); v.cp.forEach((x,i) => totCnt[i] += x); tC += v.c; tA += v.a; });
+  const hsAmt = new Array(nP).fill(0);
+  vendors.forEach(v => { if(v.g === '恒生系' || (v.g2||[]).includes('恒生系')) v.ap.forEach((x,i) => hsAmt[i] += x); });
+  return { vendors, VMAP: map, totAmt, totCnt, hsAmt,
+    meta: Object.assign({}, OV.meta, { totA: tA, totC: tC, disC: dC, n: vendors.length }) };
+}
+function ovView(){
+  if(!ovIndOn() || !DET) return OV;   // det 未就绪时暂回落全量（det 就绪后 setDet 自动重绘）
+  if(!__ovView) __ovView = buildOvView();
+  return __ovView;
+}
+function ovIndApply(){   // 行业切换统一入口：失效缓存 + 概览四件套重绘 + 本机记忆
+  if(typeof OV === 'undefined' || !OV) return;   // 数据未装载前（initIndSel 初始化即回调）空转，boot/setDet 后自然重绘
+  __ovView = null;
+  ovIndSave();
+  try{ renderMeta(); }catch(e){ console.warn('ovInd meta', e); }
+  try{ renderChart(); }catch(e){ console.warn('ovInd chart', e); }
+  try{ renderOv(); }catch(e){ console.warn('ovInd ov', e); }
+  try{ renderIndCharts(); }catch(e){ console.warn('ovInd ind', e); }
+  toast(__ovIndSet.size ? `已切换行业子看板：${[...__ovIndSet].join('、')}（明细/检索/导出不过滤）` : '已复位全行业看板');
+}
 function initIndSels(){
   const go = () => {
     initIndSel('qIndBtn','qIndPop',__qIndSet, () => { if(typeof runQuery==='function') runQuery(0); }, '全行业');
@@ -963,6 +1029,8 @@ function initIndSels(){
       const q = document.getElementById('dQ');
       if(typeof renderDrawer==='function') renderDrawer(__dqState.items, q ? splitKw(q.value) : []);
     }, '全部行业');
+    // 2026-12-11 需求2：概览行业子看板切换器（默认全行业=无记忆记录的首登态；显式切换才写本机记忆）
+    initIndSel('ovIndBtn','ovIndPop',__ovIndSet, () => { if(typeof ovIndApply==='function') ovIndApply(); }, '全行业');
   };
   if(document.readyState !== 'loading') go();
   else document.addEventListener('DOMContentLoaded', go);
@@ -989,7 +1057,10 @@ function boot(data){
 /* ================= 元信息 ================= */
 function renderMeta(){
   // 11-16：det 后台懒加载——首屏 meta 以 ov.meta（构建期已并入 det.meta 实值）为准，det 就绪后同值
+  // 2026-12-11 需求2：行业子看板态——KPI 改按过滤视图口径（金额/次数/披露条数/厂商数）
+  const V = ovView();
   const m = Object.assign({}, OV.meta || {}, (DET && DET.meta) || {});
+  if(V !== OV) Object.assign(m, V.meta);
   $('#mRange').textContent = m.range || '—';
   $('#mBuilt').textContent = (m.built||'').replace(' ', ' · ') || '—';
   $('#footBuilt').textContent = ' ｜ 本页生成：' + (m.built||'—') + ' · 数据快照随暂存库每日刷新';
@@ -999,12 +1070,12 @@ function renderMeta(){
   const _pct = _tc ? Math.round(_dc / _tc * 100) : 0;
   $('#sAmtSub').textContent = `${_dc.toLocaleString()} 条披露金额（占全部项目约 ${_pct}%）`;
   $('#sCnt').textContent = (m.totC ?? 0).toLocaleString();
-  $('#sCntSub').textContent = '条中标记录';
+  $('#sCntSub').textContent = V === OV ? '条中标记录' : `条中标记录（${[...__ovIndSet].map(k => (typeof IND_SHORT !== 'undefined' ? IND_SHORT[k] : k) || k).join('、')}口径）`;
   $('#sVen').textContent = (m.n ?? 0).toLocaleString();
   $('#sVenSub').textContent = '家有中标记录厂商';
   const ps = OV.periods || [], n = ps.length;
   $('#sLast').textContent = ps[n-1] || '—';
-  const lc = OV.totCnt[n-1] ?? 0, la = OV.totAmt[n-1] ?? 0;
+  const lc = (V.totCnt||[])[n-1] ?? 0, la = (V.totAmt||[])[n-1] ?? 0;
   $('#sLastSub').textContent = lc + ' 个项目 · ' + fmtWan(la);
   // 11-15 第5卡：当期在途（暂存库）统计
   const fl = OV.meta?.inflight || {};
@@ -1044,22 +1115,23 @@ function cmpIcon(n){
 function clearCmp(){ if(!CMP.size) return; CMP.clear(); LG_OFF.clear(); renderOv(); renderChart(); toast('已清空临时对比'); }
 function famAmt(fam){
   const nP = (OV.periods||[]).length, s = new Array(nP).fill(0);
-  (OV.vendors||[]).forEach(v => {
+  ovView().vendors.forEach(v => {   // 2026-12-11 需求2：行业态按过滤视图聚合
     if(v.g === fam || (v.g2||[]).includes(fam)) (v.ap||[]).forEach((a,i) => { if(i<nP) s[i] += (+a||0); });
   });
   return s;
 }
 function buildSeries(){
-  const S = [{k:'hs', label:'恒生系金额', color:'#0b6e4f', dash:false, vals:(OV.hsAmt||[]).map(Number)}];
-  PINS.filter(n => OVMAP[n]).slice(0,2).forEach((n,i) => S.push({k:'p'+i, label:'📌'+n, color:PIN_COLOR[i], dash:false, vals:(OVMAP[n].ap||[]).map(Number)}));
+  const V = ovView(), VM = V.VMAP || OVMAP;   // 需求2：行业态从过滤视图取序列
+  const S = [{k:'hs', label:'恒生系金额', color:'#0b6e4f', dash:false, vals:(V.hsAmt||[]).map(Number)}];
+  PINS.filter(n => VM[n]).slice(0,2).forEach((n,i) => S.push({k:'p'+i, label:'📌'+n, color:PIN_COLOR[i], dash:false, vals:(VM[n].ap||[]).map(Number)}));
   const fam = ovState.g;
   if(fam && fam !== '恒生系' && FAM_COLOR[fam]) S.push({k:'fam', label:fam+'合计', color:FAM_COLOR[fam], dash:true, vals:famAmt(fam)});
   let ci = 0;
-  [...CMP].filter(n => OVMAP[n]).slice(0,3).forEach(n => { S.push({k:'c'+ci, label:'⚡'+n, color:CMP_COLOR[ci], dash:true, vals:(OVMAP[n].ap||[]).map(Number)}); ci++; });
+  [...CMP].filter(n => VM[n]).slice(0,3).forEach(n => { S.push({k:'c'+ci, label:'⚡'+n, color:CMP_COLOR[ci], dash:true, vals:(VM[n].ap||[]).map(Number)}); ci++; });
   return S;
 }
 function renderChart(){
-  const ps = OV.periods||[], amt = OV.totAmt||[];
+  const V = ovView(), ps = OV.periods||[], amt = V.totAmt||[];   // 需求2：行业态柱=该行业各期金额
   const W = 1000, H = 252, padL = 48, padB = 34, padT = 22, padR = 52;
   const plotH = H - padT - padB;
   const maxA = Math.max(...amt, 1);
@@ -1220,6 +1292,43 @@ function donutSvg(items, total, unit){
 }
 function renderIndCharts(){
   if(!DET || !document.getElementById('indBox1')) return;
+  const row = document.getElementById('indRow');
+  // 2026-12-11 需求2（周老师 14:08 终审）：单/多行业态下行业三图区切换为"所选行业内 TOP10 厂商中标排行"（同卡占位）
+  if(ovIndOn()){
+    row.classList.add('single');
+    document.getElementById('indCell2').style.display = 'none';
+    document.getElementById('indCell3').style.display = 'none';
+    document.getElementById('indCell1T').textContent = '行业内 TOP10 厂商';
+    $('#indSub').textContent = `${[...__ovIndSet].map(k => IND_SHORT[k] || k).join('、')} · 年度累计（含在途/暂存库）`;
+    const fmtYi2 = v => v >= 10000 ? (v/10000).toFixed(1)+'亿' : Math.round(v)+'万';
+    const top = ovView().vendors.slice().sort((a,b) => (b.a-a.a) || (b.c-a.c)).slice(0, 10);
+    const W = 560, H = 400, padL = 46, padR = 40, padT = 18, padB = 44;
+    const plotH = H - padT - padB, n = Math.max(top.length, 1);
+    const bw2 = (W - padL - padR) / n;
+    const maxA = Math.max(...top.map(r => r.a), 1), maxC = Math.max(...top.map(r => r.c), 1) * 1.15;
+    let g1 = '', b1 = '', l1p = [], xl1 = '';
+    top.forEach((r,i) => {
+      const x = padL + i*bw2, h = (r.a/maxA)*plotH, y = H - padB - h;
+      b1 += `<rect x="${(x+bw2*0.22).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw2*0.56).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="#0b5cad" opacity="0.85"><title>${esc(r.n)}：金额 ${fmtWan(r.a)} · ${r.c} 次</title></rect>`;
+      b1 += `<text x="${(x+bw2/2).toFixed(1)}" y="${(y-3).toFixed(1)}" font-size="8.5" fill="#42506b" text-anchor="middle">${r.a >= 10000 ? (r.a/10000).toFixed(1)+'亿' : Math.round(r.a)+'万'}</text>`;
+      l1p.push(`${(x+bw2/2).toFixed(1)},${(H - padB - (r.c/maxC)*plotH).toFixed(1)}`);
+      const nm = r.n.length > 6 ? r.n.slice(0,5) + '…' : r.n;
+      xl1 += `<text x="${(x+bw2/2).toFixed(1)}" y="${H-26}" font-size="9.5" fill="#8a94a3" text-anchor="middle">${esc(nm)}</text><text x="${(x+bw2/2).toFixed(1)}" y="${H-14}" font-size="8.5" fill="#dc2626" text-anchor="middle">${r.c}次</text>`;
+    });
+    for(let i=0;i<=3;i++){
+      const y = H - padB - plotH*i/3;
+      g1 += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#eef1f6"/><text x="${padL-5}" y="${y+3}" font-size="9" fill="#8a94a3" text-anchor="end">${fmtYi2(maxA*i/3)}</text><text x="${W-padR+5}" y="${y+3}" font-size="9" fill="#dc2626" text-anchor="start">${Math.round(maxC*i/3)}</text>`;
+    }
+    $('#indBox1').innerHTML = top.length
+      ? `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g1}${b1}<polyline points="${l1p.join(' ')}" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>${l1p.map(p=>{const q=p.split(',');return `<circle cx="${q[0]}" cy="${q[1]}" r="2.8" fill="#dc2626"/>`}).join('')}${xl1}</svg>`
+      : '<div class="empty">所选行业内暂无中标记录</div>';
+    $('#indNote1').innerHTML = `<b>柱</b>=披露金额(左轴) <b>线</b>=中标次数(右轴)`;
+    return;
+  }
+  row.classList.remove('single');
+  document.getElementById('indCell2').style.display = '';
+  document.getElementById('indCell3').style.display = '';
+  document.getElementById('indCell1T').textContent = '行业中标规模';
   const A = indAgg(), order = (typeof INDUSTRIES !== 'undefined') ? INDUSTRIES : Object.keys(IND_SHORT);
   const rows = order.map(k => ({k, c:A.cnt[k]||0, a:A.amt[k]||0})).filter(r => r.c > 0 || r.a > 0);
   $('#indSub').textContent = `2026 年度累计 · 含在途/暂存库 ${A.ic} 条 / ${fmtWan(A.ia)} · 全量 ${A.tC} 条`;
@@ -1309,7 +1418,8 @@ document.addEventListener('mousemove', e => {
     if(!(e.target.closest && e.target.closest('#trendSvg'))) tip.style.opacity = 0;
     return;
   }
-  const v = DETMAP[svg.dataset.vn] || OVMAP[svg.dataset.vn]; if(!v) return;
+  const V = ovView(), vm = V.VMAP || {};
+  const v = vm[svg.dataset.vn] || DETMAP[svg.dataset.vn] || OVMAP[svg.dataset.vn]; if(!v) return;
   const r = svg.getBoundingClientRect(); if(!r.width) return;
   const ps = OV.periods || [], nP = ps.length || 1;
   let i = Math.round((e.clientX - r.left) / r.width * (nP - 1));
@@ -1319,18 +1429,20 @@ document.addEventListener('mousemove', e => {
   tip.style.left = Math.min(e.clientX + 12, innerWidth - 270) + 'px';
   tip.style.top = (e.clientY + 14) + 'px';
 });
-function amtSpark(n){ const v = OVMAP[n]; return sparkSvg((v && v.ap) || [], n); }
-/* 趋势列联动排序指标：按金额→披露金额走势；按次数→中标次数走势（11-06 周老师二次裁定） */
-function trendSpark(v, s){ return s === 'c' ? sparkSvg(v.cp || v.p || [], v.n) : amtSpark(v.n); }
+function amtSpark(v){ return sparkSvg((v && v.ap) || [], v && v.n); }
+/* 趋势列联动排序指标：按金额→披露金额走势；按次数→中标次数走势（11-06 周老师二次裁定）
+   2026-12-11 需求2：直接取行对象自身的 ap/cp（行业态=过滤后序列，全部态=原序列） */
+function trendSpark(v, s){ return s === 'c' ? sparkSvg(v.cp || v.p || [], v.n) : amtSpark(v); }
 function trendHead(s){ return s === 'c' ? '各期趋势（中标次数）' : '各期趋势（披露中标金额）'; }
 function trendHeadDet(s){ return s === 'c' ? '每期走势（中标次数）' : '每期走势（披露中标金额）'; }
 function renderOv(){
-  let vs = (OV.vendors||[]).slice();
+  const V = ovView();   // 2026-12-11 需求2：行业态=过滤视图行集（含 g/g2/ap/cp/full，模板其余逻辑不变）
+  let vs = (V.vendors||[]).slice();
   if(!ovState.g) vs = vs.filter(v => !(v.c === 0 && v.a === 0)); // 零行仅分组视图可见（09-28 机制）
-  // 竞品视图冗余纳入恒生电子，便于竞对比对（11-06 周老师裁定）
+  // 竞品视图冗余纳入恒生电子，便于竞比对比（11-06 周老师裁定）
   if(ovState.g) vs = vs.filter(v => ovState.g === '应用软件竞品'
     ? (v.g === '应用软件竞品' || (v.g2||[]).includes('应用软件竞品') || v.n === '恒生电子') : v.g === ovState.g);
-  if(ovState.q) vs = vs.filter(v => v.n.toLowerCase().includes(ovState.q) || (OVMAP[v.n]?.full||'').toLowerCase().includes(ovState.q));
+  if(ovState.q) vs = vs.filter(v => v.n.toLowerCase().includes(ovState.q) || (v.full||OVMAP[v.n]?.full||'').toLowerCase().includes(ovState.q));
   vs.sort((a,b) => ovState.s === 'c' ? (b.c-a.c) || (b.a-a.a) : (b.a-a.a) || (b.c-a.c));
   const hd = $('#ovSparkHead'); if(hd) hd.textContent = trendHead(ovState.s);
   const tb = $('#tbOv tbody');
@@ -1342,7 +1454,7 @@ function renderOv(){
     return `
     <tr class="clickable ${isP(v.n) ? 'pin-row' : ''}" data-n="${esc(v.n)}">
       <td><span class="rk ${i<3?'r'+(i+1):''}">${i+1}</span></td>
-      <td><div class="vc"><span class="vname">${esc(v.n)}</span><span class="vfull">${esc(OVMAP[v.n]?.full || '')}</span>${pinIcon(v.n)}${cmpIcon(v.n)}</div></td>
+      <td><div class="vc"><span class="vname">${esc(v.n)}</span><span class="vfull">${esc(v.full || OVMAP[v.n]?.full || '')}</span>${pinIcon(v.n)}${cmpIcon(v.n)}</div></td>
       <td>${tagHtml(v.g)}</td>
       <td>${trendSpark(v, ovState.s)}</td>
       <td class="cnt-n">${v.c}</td>

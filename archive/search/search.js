@@ -406,12 +406,31 @@
   (function () {
     var m = location.search.match(/[?&]fwsq=([^&]+)/);
     if (!m) return;
+    // 12-11：fwsopen=1（浮层直达）在场时高亮让位，避免双行为互扰
+    if (/[?&]fwsopen=1/.test(location.search)) return;
     var q = decodeURIComponent(m[1]);
     window.addEventListener('load', function () {
       setTimeout(function () {
         var anchor = location.hash ? location.hash.slice(1) : '';
         locateInPage(q, anchor);
       }, 250);
+    });
+  })();
+
+  /* ---------- 外部直达参数（12-11 周老师钦定 B 档：中标看板"新闻检索"tab 一跳直达） ----------
+     ?fwsopen=1 自动打开检索浮层；&fwsq=关键词 填入输入框并立即搜索；
+     &fwsscope=issue|all 设定本期/全部范围（看板侧默认全部）。
+     与旧 fwsq（落地高亮）并存：有 fwsopen 走浮层直达，无则维持原高亮语义。 */
+  (function () {
+    if (!/[?&]fwsopen=1/.test(location.search)) return;
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        var sc = location.search.match(/[?&]fwsscope=(issue|all)/);
+        if (sc) { scope = sc[1]; paintScope(); }
+        openModal();
+        var sq = location.search.match(/[?&]fwsq=([^&]+)/);
+        if (sq) { input.value = decodeURIComponent(sq[1]); run(); }
+      }, 300);
     });
   })();
 })();

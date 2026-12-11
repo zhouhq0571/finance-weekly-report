@@ -467,11 +467,24 @@
      对策：BC + localStorage storage 事件 双通道并列（部分 webview 禁 BC 但支持 storage），
      ack 带 nonce 防伪；两通道均无 ack 才降级 window.open。 */
   (function () {
+    var __fwsBlink = null;
+    function blinkTitle() {
+      // 12-11 晚周老师钦定"复用后跳转到该页"：浏览器安全模型禁止后台标签自行激活（window.focus 多数被忽略，
+      // 跨标签激活无 API）——折中=接收端标题闪烁提醒，用户扫一眼即见
+      if (!document.hidden) return;
+      clearInterval(__fwsBlink);
+      var orig = document.title, n = 0;
+      __fwsBlink = setInterval(function () {
+        if (n > 11 || !document.hidden) { clearInterval(__fwsBlink); __fwsBlink = null; document.title = orig; return; }
+        document.title = (n++ % 2) ? orig : '🔍 检索已完成 · ' + orig;
+      }, 600);
+    }
     function directSearch(d) {
       if (d.scope === 'issue' || d.scope === 'all') { scope = d.scope; paintScope(); }
       openModal();
       if (d.q) { input.value = d.q; run(); }
       try { window.focus(); } catch (_) {}
+      blinkTitle();
     }
     function sendAck(nonce) {
       var m = { type: 'fws-ack', nonce: nonce };

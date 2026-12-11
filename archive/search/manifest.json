@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-12-11T18:06:22",
+ "builtAt": "2026-12-11T18:11:33",
  "issues": [
   {
    "id": "current",
@@ -15,13 +15,13 @@
   {
    "id": "1116-1129",
    "label": "2026年11月16日-11月29日",
-   "shard": "idx_g2026h2.json",
+   "shard": null,
    "htmlUrl": "archive/files/2026-11-16_11-29.html",
    "pdfUrl": "https://www.kdocs.cn/l/cbcmjalPKvDk",
    "level": "html",
-   "items": 4498,
+   "items": 0,
    "current": false,
-   "aliasOf": null
+   "aliasOf": "current"
   },
   {
    "id": "1102-1116",

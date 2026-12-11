@@ -412,7 +412,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="e53ccc7e22c6faa3a475a5541056770bc59ec49157790f17477040c33dac10f6" data-fp="1b88f8ac9400c41218eeb7c88962bb619d2074f038646ee16ebb7d5b65ba4f2e">
+<body data-payload-sha="e53ccc7e22c6faa3a475a5541056770bc59ec49157790f17477040c33dac10f6" data-fp="ddd87e79d24c2937aaeae9d71a9a72060a9cebcd350a0a036e144ad078a5343f">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -546,7 +546,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
         </div>
         <div class="cbd">
           <div class="qgrid">
-            <div class="qfield"><label>日期区间</label><div class="dates"><input type="date" id="qFrom" value="2026-01-01"><span class="dsep">~</span><input type="date" id="qTo"></div></div>
+            <div class="qfield"><label>日期区间</label><div class="dates"><input type="date" id="qFrom" value="/*__MIN_D__*/2026-01-01"><span class="dsep">~</span><input type="date" id="qTo"></div></div>
             <div class="qfield"><label>范围</label><label style="display:inline-flex;align-items:center;gap:5px;font-weight:400;font-size:13px;min-height:36px;width:auto;justify-content:flex-start;white-space:nowrap"><input type="checkbox" id="qCur">仅当期库</label></div>
             <div class="qfield"><label>中标金额（万元）</label><div class="dates amts"><input type="number" id="qAmtFrom" min="0" step="any" placeholder="起"><span class="dsep">~</span><input type="number" id="qAmtTo" min="0" step="any" placeholder="止"></div></div>
             <div class="qfield sugg"><label>招采单位</label><input id="qOrg" placeholder="如：招行 / 招商银行 / 南京分行" autocomplete="off"><div class="suggbox" id="suggOrg"></div></div>
@@ -558,7 +558,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
               <button class="btn" id="qGo">检 索</button>
             </div>
           </div>
-          <div class="qres" id="qRes"><div class="empty">输入条件后点「检索」或按回车；日期默认 2026-01-01 至今</div></div>
+          <div class="qres" id="qRes"><div class="empty">输入条件后点「检索」或按回车；日期默认全库最早日期至今</div></div>
         </div>
       </div>
     </section>
@@ -1246,12 +1246,19 @@ function indAgg(){
   if(IND_CACHE) return IND_CACHE;
   const cnt = {}, amt = {}; let tC = 0, tA = 0, ic = 0, ia = 0;
   const cur = window.__CUR_LIB || '';
+  // 12-11 翻年改造：年度口径=数据最大年份（跨年零点钟自动切 2027，无需人工改）
+  let yMax = '';
   (DET.vendors||[]).forEach(v => (v.items||[]).forEach(x => {
+    const y = (x.d || '').slice(0, 4);
+    if(y && y > yMax) yMax = y;
+  }));
+  (DET.vendors||[]).forEach(v => (v.items||[]).forEach(x => {
+    if(yMax && (x.d || '').slice(0, 4) !== yMax) return;   // 只计当年
     const k = x.ind || '其他', a = +x.amt || 0;
     cnt[k] = (cnt[k]||0) + 1; amt[k] = (amt[k]||0) + a; tC++; tA += a;
     if(cur && x.lb === cur){ ic++; ia += a; }
   }));
-  IND_CACHE = {cnt, amt, tC, tA, ic, ia};
+  IND_CACHE = {cnt, amt, tC, tA, ic, ia, yMax};
   return IND_CACHE;
 }
 function donutSvg(items, total, unit){
@@ -1357,7 +1364,7 @@ function renderIndCharts(){
     document.getElementById('indCell2').style.display = 'none';
     document.getElementById('indCell3').style.display = 'none';
     document.getElementById('indCell1T').textContent = '行业内 TOP10 厂商';
-    $('#indSub').textContent = `${[...__ovIndSet].map(k => IND_SHORT[k] || k).join('、')} · 年度累计（含在途/暂存库）`;
+    $('#indSub').textContent = `${[...__ovIndSet].map(k => IND_SHORT[k] || k).join('、')} · 全库累计（含在途/暂存库）`;
     const fmtYi2 = v => v >= 10000 ? (v/10000).toFixed(1)+'亿' : Math.round(v)+'万';
     const top = ovView().vendors.slice().sort((a,b) => (b.a-a.a) || (b.c-a.c)).slice(0, 10);
     const W = 560, H = 400, padL = 46, padR = 40, padT = 18, padB = 44;
@@ -1389,7 +1396,7 @@ function renderIndCharts(){
   document.getElementById('indCell1T').textContent = '行业中标规模';
   const A = indAgg(), order = (typeof INDUSTRIES !== 'undefined') ? INDUSTRIES : Object.keys(IND_SHORT);
   const rows = order.map(k => ({k, c:A.cnt[k]||0, a:A.amt[k]||0})).filter(r => r.c > 0 || r.a > 0);
-  $('#indSub').textContent = `2026 年度累计 · 含在途/暂存库 ${A.ic} 条 / ${fmtWan(A.ia)} · 全量 ${A.tC} 条`;
+  $('#indSub').textContent = `${A.yMax} 年度累计 · 含在途/暂存库 ${A.ic} 条 / ${fmtWan(A.ia)} · 当年全量 ${A.tC} 条`;
   const fmtYi = v => v >= 10000 ? (v/10000).toFixed(1)+'亿' : Math.round(v)+'万';
   const W = 560, H = 400, padL = 46, padR = 40, padT = 18, padB = 44;
   const plotH = H - padT - padB, n = Math.max(rows.length, 1);
@@ -1907,7 +1914,7 @@ document.addEventListener('change', function(e){
   if(e.target.checked){
     // 周老师钦定三联动：置灰 + 日期值切当期起~当天 + 主动触发检索
     var from = document.getElementById('qFrom'), to = document.getElementById('qTo');
-    from.value = window.__CURFROM || '2026-01-01';
+    from.value = window.__CURFROM || window.__MIN_D || '2026-01-01';
     var d = new Date();
     to.value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
   }
@@ -2102,7 +2109,7 @@ function bindQOnce(){
   });
   $('#qGo').addEventListener('click', () => { clearTimeout(t); runQuery(0); });
   $('#qReset').addEventListener('click', () => {
-    $('#qFrom').value = '2026-01-01'; $('#qTo').value = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+    $('#qFrom').value = window.__MIN_D || '2026-01-01'; $('#qTo').value = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
     $('#qOrg').value = ''; $('#qVen').value = ''; $('#qTitle').value = '';
     $('#qAmtFrom').value = ''; $('#qAmtTo').value = '';
     resetIndSel(__qIndSet,'qIndBtn','全行业');   // 2026-12-03 行业多选重置

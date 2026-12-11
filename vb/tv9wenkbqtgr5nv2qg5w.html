@@ -1119,14 +1119,14 @@ function renderIndCharts(){
     b1 += `<rect x="${(x+bw2*0.22).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw2*0.56).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="#0b5cad" opacity="0.85"><title>${IND_SHORT[r.k]||r.k}：金额 ${fmtWan(r.a)} · ${r.c} 次</title></rect>`;
     b1 += `<text x="${(x+bw2/2).toFixed(1)}" y="${(y-3).toFixed(1)}" font-size="8.5" fill="#42506b" text-anchor="middle">${r.a >= 10000 ? (r.a/10000).toFixed(1)+'亿' : Math.round(r.a)+'万'}</text>`;
     l1p.push(`${(x+bw2/2).toFixed(1)},${(H - padB - (r.c/maxC)*plotH).toFixed(1)}`);
-    xl1 += `<text x="${(x+bw2/2).toFixed(1)}" y="${H-26}" font-size="9.5" fill="#8a94a3" text-anchor="middle">${IND_SHORT[r.k]||r.k}</text><text x="${(x+bw2/2).toFixed(1)}" y="${H-14}" font-size="8.5" fill="#0b6e4f" text-anchor="middle">${r.c}次</text>`;
+    xl1 += `<text x="${(x+bw2/2).toFixed(1)}" y="${H-26}" font-size="9.5" fill="#8a94a3" text-anchor="middle">${IND_SHORT[r.k]||r.k}</text><text x="${(x+bw2/2).toFixed(1)}" y="${H-14}" font-size="8.5" fill="#dc2626" text-anchor="middle">${r.c}次</text>`;
   });
   for(let i=0;i<=3;i++){
     const y = H - padB - plotH*i/3;
-    g1 += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#eef1f6"/><text x="${padL-5}" y="${y+3}" font-size="9" fill="#8a94a3" text-anchor="end">${fmtYi(maxA*i/3)}</text><text x="${W-padR+5}" y="${y+3}" font-size="9" fill="#0b6e4f" text-anchor="start">${Math.round(maxC*i/3)}</text>`;
+    g1 += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#eef1f6"/><text x="${padL-5}" y="${y+3}" font-size="9" fill="#8a94a3" text-anchor="end">${fmtYi(maxA*i/3)}</text><text x="${W-padR+5}" y="${y+3}" font-size="9" fill="#dc2626" text-anchor="start">${Math.round(maxC*i/3)}</text>`;
   }
-  $('#indBox1').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g1}${b1}<polyline points="${l1p.join(' ')}" fill="none" stroke="#0b6e4f" stroke-width="2.2" stroke-linejoin="round"/>${l1p.map(p=>{const q=p.split(',');return `<circle cx="${q[0]}" cy="${q[1]}" r="2.8" fill="#0b6e4f"/>`}).join('')}${xl1}</svg>`;
-  $('#indNote1').innerHTML = `<b>柱</b>=披露金额(左轴) <b>线</b>=中标次数(右轴，绿字) · 行业口径同项目检索`;
+  $('#indBox1').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g1}${b1}<polyline points="${l1p.join(' ')}" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round"/>${l1p.map(p=>{const q=p.split(',');return `<circle cx="${q[0]}" cy="${q[1]}" r="2.8" fill="#dc2626"/>`}).join('')}${xl1}</svg>`;
+  $('#indNote1').innerHTML = `<b>柱</b>=披露金额(左轴) <b>线</b>=中标次数(右轴)`;
   [['amt','indBox2','indNote2','亿'],['cnt','indBox3','indNote3','条']].forEach(([fld,box,note,unit]) => {
     const total = fld === 'amt' ? A.tA : A.tC;
     const base = rows.map(r => ({k:r.k, v: fld === 'amt' ? r.a : r.c})).filter(x => x.v > 0);

@@ -460,20 +460,39 @@
     }, 50);
   })();
 
-  /* ---------- 看板直达通道（12-11 周老师"已有标签页别重复开"）：BroadcastChannel 复用已开标签 ----------
-     中标看板"新闻检索"优先 postMessage 给同源任意已开的本页标签：这里收到即就地开浮层+搜索+聚焦；
-     并回 ack（看板 1.2s 内收到即不新开标签）。file:// 或老浏览器无 BroadcastChannel 时静默降级。 */
+  /* ---------- 看板直达通道（12-11 晚双通道修正）----------
+     周老师实证：仅 BroadcastChannel 时仍重复开新页。根因两类——①侧栏 widget 宿主跨源，
+     BC/storage 均不可达（浏览器安全边界，无解，只能开新标签）；②已开的周报标签加载于
+     本监听部署之前（旧 search.js 无监听）→ 必须刷新一次周报页。
+     对策：BC + localStorage storage 事件 双通道并列（部分 webview 禁 BC 但支持 storage），
+     ack 带 nonce 防伪；两通道均无 ack 才降级 window.open。 */
   (function () {
-    if (!('BroadcastChannel' in window)) return;
-    var bc = new BroadcastChannel('fws_direct');
-    bc.onmessage = function (e) {
-      var d = e.data || {};
-      if (d.type !== 'fws-search') return;
+    function directSearch(d) {
       if (d.scope === 'issue' || d.scope === 'all') { scope = d.scope; paintScope(); }
       openModal();
       if (d.q) { input.value = d.q; run(); }
       try { window.focus(); } catch (_) {}
-      bc.postMessage({ type: 'fws-ack' });
-    };
+    }
+    function sendAck(nonce) {
+      var m = { type: 'fws-ack', nonce: nonce };
+      if ('BroadcastChannel' in window) {
+        try { var b = new BroadcastChannel('fws_direct'); b.postMessage(m); b.close(); } catch (_) {}
+      }
+      try { localStorage.setItem('fws_direct_ack', JSON.stringify({ nonce: nonce, ts: Date.now() })); } catch (_) {}
+    }
+    if ('BroadcastChannel' in window) {
+      var bc = new BroadcastChannel('fws_direct');
+      bc.onmessage = function (e) {
+        var d = e.data || {};
+        if (d.type !== 'fws-search') return;
+        directSearch(d); sendAck(d.nonce);
+      };
+    }
+    window.addEventListener('storage', function (e) {
+      if (e.key !== 'fws_direct_cmd' || !e.newValue) return;
+      var d; try { d = JSON.parse(e.newValue); } catch (_) { return; }
+      if (!d || d.type !== 'fws-search') return;
+      directSearch(d); sendAck(d.nonce);
+    });
   })();
 })();

@@ -113,11 +113,12 @@ tr:hover .cmp,.cmp.on{opacity:1}
 .chart-legend button.clr{border-color:#f3c1c1;color:#c0392b;background:#fff5f5}
 /* 2026-12-11 行业三图区：桌面三列横排，窄屏整区横滑（不硬挤） */
 .indrow{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
-.indcell{background:#fbfcfe;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.indcell{background:#fbfcfe;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;display:flex;flex-direction:column}
+.indcell>[id^="indBox"]{flex:1;display:flex;flex-direction:column;justify-content:center}
 .indcell h4{margin:0 0 2px;font-size:12.5px;color:var(--ink)}
 .indcell .indnote{font-size:10.5px;color:var(--ink3);margin-top:4px;line-height:1.5}
 .indcell .indnote b{color:var(--ink2)}
-.indleg{font-size:10.5px;color:var(--ink2);line-height:1.7;margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.indleg{font-size:10px;color:var(--ink2);line-height:1.65;margin-top:6px;display:grid;grid-template-columns:repeat(3,1fr);gap:0 8px}
 .indleg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
 .indleg>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:1100px){.indrow{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:min(88vw,420px);overflow-x:auto;padding-bottom:4px}}
@@ -1076,7 +1077,8 @@ function indAgg(){
   return IND_CACHE;
 }
 function donutSvg(items, total, unit){
-  const W = 220, H = 220, cx = 110, cy = 110, r = 70, sw = 34, C = 2*Math.PI*r;
+  const W = 220, H = 232, cx = 110, cy = 120, r = 72, sw = 34, C = 2*Math.PI*r;
+  const clampX = x => Math.min(W-6, Math.max(6, x)), clampY = y => Math.min(H-6, Math.max(6, y));
   let cum = 0, segs = '', labs = '';
   let smallIdx = 0;
   items.forEach(it => {
@@ -1092,16 +1094,16 @@ function donutSvg(items, total, unit){
       // 小扇区：引导线引至环外标注（文字取扇区色）
       const x1 = cx + (r+sw/2+2)*Math.cos(mid), y1 = cy + (r+sw/2+2)*Math.sin(mid);
       const ext = 15 + (smallIdx%2)*9;   // 相邻小扇区引导线长短交替，防标注相撞
-      const x2 = cx + (r+sw/2+ext)*Math.cos(mid), y2 = cy + (r+sw/2+ext)*Math.sin(mid);
+      const x2 = clampX(cx + (r+sw/2+ext)*Math.cos(mid)), y2 = clampY(cy + (r+sw/2+ext)*Math.sin(mid));
       const right = Math.cos(mid) >= 0;
       smallIdx++;
-      labs += `<polyline points="${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="${it.color}" stroke-width="1"/>`;
-      labs += `<text x="${(x2 + (right?3:-3)).toFixed(1)}" y="${(y2+3).toFixed(1)}" font-size="9.5" font-weight="600" fill="${it.color}" text-anchor="${right?'start':'end'}">${it.pct.toFixed(1)}%</text>`;
+      labs += `<polyline points="${clampX(x1).toFixed(1)},${clampY(y1).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="${it.color}" stroke-width="1"/>`;
+      labs += `<text x="${clampX(x2 + (right?3:-3)).toFixed(1)}" y="${clampY(y2+3).toFixed(1)}" font-size="9.5" font-weight="600" fill="${it.color}" text-anchor="${right?'start':'end'}">${it.pct.toFixed(1)}%</text>`;
     }
     cum += len;
   });
   const ctv = unit === '亿' ? (total/10000).toFixed(1)+'亿' : total.toLocaleString();
-  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:230px;display:block;margin:0 auto">${segs}${labs}<text x="${cx}" y="${cy-3}" font-size="15" font-weight="700" fill="#26324a" text-anchor="middle">${ctv}</text><text x="${cx}" y="${cy+14}" font-size="9.5" fill="#8a94a3" text-anchor="middle">${unit==='亿'?'披露金额(万元)':'中标次数(条)'}</text></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:300px;display:block;margin:0 auto">${segs}${labs}<text x="${cx}" y="${cy-3}" font-size="15" font-weight="700" fill="#26324a" text-anchor="middle">${ctv}</text><text x="${cx}" y="${cy+14}" font-size="9.5" fill="#8a94a3" text-anchor="middle">${unit==='亿'?'披露金额(万元)':'中标次数(条)'}</text></svg>`;
 }
 function renderIndCharts(){
   if(!DET || !document.getElementById('indBox1')) return;
@@ -1109,7 +1111,7 @@ function renderIndCharts(){
   const rows = order.map(k => ({k, c:A.cnt[k]||0, a:A.amt[k]||0})).filter(r => r.c > 0 || r.a > 0);
   $('#indSub').textContent = `2026 年度累计 · 含在途/暂存库 ${A.ic} 条 / ${fmtWan(A.ia)} · 全量 ${A.tC} 条`;
   const fmtYi = v => v >= 10000 ? (v/10000).toFixed(1)+'亿' : Math.round(v)+'万';
-  const W = 560, H = 320, padL = 46, padR = 40, padT = 18, padB = 44;
+  const W = 560, H = 400, padL = 46, padR = 40, padT = 18, padB = 44;
   const plotH = H - padT - padB, n = Math.max(rows.length, 1);
   const bw2 = (W - padL - padR) / n;
   const maxA = Math.max(...rows.map(r => r.a), 1), maxC = Math.max(...rows.map(r => r.c), 1) * 1.15;

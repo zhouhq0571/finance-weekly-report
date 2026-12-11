@@ -423,14 +423,31 @@
      与旧 fwsq（落地高亮）并存：有 fwsopen 走浮层直达，无则维持原高亮语义。 */
   (function () {
     if (!/[?&]fwsopen=1/.test(location.search)) return;
-    window.addEventListener('load', function () {
-      setTimeout(function () {
-        var sc = location.search.match(/[?&]fwsscope=(issue|all)/);
-        if (sc) { scope = sc[1]; paintScope(); }
-        openModal();
-        var sq = location.search.match(/[?&]fwsq=([^&]+)/);
-        if (sq) { input.value = decodeURIComponent(sq[1]); run(); }
-      }, 300);
-    });
+    // 12-11 十七点二十分修正：不等 window.load（2.3MB 正文解析才触发=用户干等"检索中…"）。
+    // defer 脚本执行点 DOM 已就绪；浮层/数据均为自建+独立 fetch，与正文加载完全并行。
+    setTimeout(function () {
+      var sc = location.search.match(/[?&]fwsscope=(issue|all)/);
+      if (sc) { scope = sc[1]; paintScope(); }
+      openModal();
+      var sq = location.search.match(/[?&]fwsq=([^&]+)/);
+      if (sq) { input.value = decodeURIComponent(sq[1]); run(); }
+    }, 50);
+  })();
+
+  /* ---------- 看板直达通道（12-11 周老师"已有标签页别重复开"）：BroadcastChannel 复用已开标签 ----------
+     中标看板"新闻检索"优先 postMessage 给同源任意已开的本页标签：这里收到即就地开浮层+搜索+聚焦；
+     并回 ack（看板 1.2s 内收到即不新开标签）。file:// 或老浏览器无 BroadcastChannel 时静默降级。 */
+  (function () {
+    if (!('BroadcastChannel' in window)) return;
+    var bc = new BroadcastChannel('fws_direct');
+    bc.onmessage = function (e) {
+      var d = e.data || {};
+      if (d.type !== 'fws-search') return;
+      if (d.scope === 'issue' || d.scope === 'all') { scope = d.scope; paintScope(); }
+      openModal();
+      if (d.q) { input.value = d.q; run(); }
+      try { window.focus(); } catch (_) {}
+      bc.postMessage({ type: 'fws-ack' });
+    };
   })();
 })();

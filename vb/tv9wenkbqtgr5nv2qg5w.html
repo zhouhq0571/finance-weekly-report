@@ -407,7 +407,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="697618c35e9cd271ff943caac8653d29763442a136633bf9f2b0295d1e2d2839">
+<body data-payload-sha="697618c35e9cd271ff943caac8653d29763442a136633bf9f2b0295d1e2d2839" data-fp="533a2c8a554e6b893cbfe9073e9cb2c35200589d803aed4999444e94e6ebc9ce">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -657,6 +657,22 @@ document.addEventListener('mouseout', (e) => {
   if(eye){ eye.style.color = 'var(--ink3,#8a94a3)'; eye.style.background = ''; }
 });
 
+/* 12-11 手机陈旧缓存根治：页面每次加载取 no-store flag.json，比对线上页面指纹 fp——
+   不一致说明本机 HTML 是旧版（GitHub Pages 无缓存头，手机启发式缓存可达数天，
+   周老师"密码没错却报不正确" recurrent 根因：旧页 wraps/salt 与新密码失配）。
+   自动一次性带参刷新绕过缓存；sessionStorage 守卫防刷新环路（CDN flag 滞后时）。 */
+function __fpGuard(f){
+  try{
+    const fp = f && f.fp, mine = document.body.dataset.fp;
+    if(fp && mine && fp !== mine && !sessionStorage.getItem('vb_fpr')){
+      sessionStorage.setItem('vb_fpr', '1');
+      location.replace(location.pathname + '?r=' + Date.now());
+      return false;
+    }
+    if(fp && mine && fp === mine) sessionStorage.removeItem('vb_fpr');
+  }catch(e){}
+  return true;
+}
 async function gateBoot(){
   // 远程开关两态：pwd=密码常态（当面开放由持密人现场输入）/ closed=收回
   let mode = 'pwd';
@@ -666,7 +682,7 @@ async function gateBoot(){
     const _fc = new AbortController(); const _ft = setTimeout(() => _fc.abort(), 4000);
     try{
       const r = await fetch(CDN_BASE + 'flag.json', {cache:'no-store', signal:_fc.signal});
-      if(r.ok){ const f = await r.json(); if(f.mode==='closed') mode = 'closed'; }
+      if(r.ok){ const f = await r.json(); if(!__fpGuard(f)) return; if(f.mode==='closed') mode = 'closed'; }
     }catch(e){ /* 超时/不可达按密码常态，安全性不降 */ }
     clearTimeout(_ft);
   }catch(e){ /* 开关不可达时按密码常态，安全性不降 */ }
@@ -742,6 +758,25 @@ function gateLock(){
   pwdEl.focus();
 }
 
+async function tryUnlockLoad(dek){
+  const prog = $('#gProg');
+  try{
+    prog.style.display = '';
+    const dekKey = await crypto.subtle.importKey('raw', dek, 'AES-GCM', false, ['decrypt']);
+    GATE._dekKey = dekKey;
+    const ov = await loadPart('ov');
+    gateHide();
+    boot({ov});
+    ensureDet();
+    __gBusy = false;
+  }catch(e){
+    __gBusy = false;
+    prog.style.display = 'none';
+    gateShow(GATE_RETRY_HTML);
+    const rb = $('#gRetry');
+    if(rb) rb.onclick = () => { gateShow(GATE_LOADING_HTML); tryUnlockLoad(dek); };
+  }
+}
 async function tryUnlock(name, pwd){
   __gBusy = true;
   const err = $('#gErr'), hint = $('#gHint'), prog = $('#gProg');
@@ -768,12 +803,6 @@ async function tryUnlock(name, pwd){
       let s = ''; for(let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
       localStorage.setItem(GATE_GRACE_KEY, JSON.stringify({t: Date.now(), dek: btoa(s)}));
     }catch(e){}
-    const dekKey = await crypto.subtle.importKey('raw', dek, 'AES-GCM', false, ['decrypt']);
-    GATE._dekKey = dekKey;
-    const ov = await loadPart('ov');     // 密码门期间已预取，此处通常秒回
-    gateHide();
-    boot({ov});
-    ensureDet();                         // 明细后台静默补
   }catch(e){
     __gFails++;
     prog.style.display = 'none';
@@ -784,8 +813,27 @@ async function tryUnlock(name, pwd){
       hint.textContent = '已连续输错 ' + __gFails + ' 次，请核对姓名与密码（注意大小写）；如遗忘请联系看板管理员重置。';
       hint.style.display = '';
     }
-    const pe = $('#gPwd'); pe.focus(); pe.setSelectionRange(pe.value.length, pe.value.length);   // 光标留末尾，不清已输内容
+    const pe = $('#gPwd'); pe.focus(); pe.setSelectionRange(pe.value.length, pe.value.length);
     __gBusy = false;
+    return;
+  }
+  // 12-11 报错归因根修：解密成功后的数据加载失败 ≠ 密码错——此前 loadPart 抛错会落进
+  // 凭证 catch 显示"姓名或密码不正确"（周老师"密码没错却报错"实证根因之二，弱网冤案）。
+  // 此后阶段独立 catch：给重试台，不动密码框、不计失败次数。
+  try{
+    const dekKey = await crypto.subtle.importKey('raw', dek, 'AES-GCM', false, ['decrypt']);
+    GATE._dekKey = dekKey;
+    const ov = await loadPart('ov');     // 密码门期间已预取，此处通常秒回
+    gateHide();
+    boot({ov});
+    ensureDet();                         // 明细后台静默补
+  }catch(e2){
+    __gBusy = false;
+    prog.style.display = 'none';
+    gateShow(GATE_RETRY_HTML);
+    const rb = $('#gRetry');
+    if(rb) rb.onclick = () => { gateShow(GATE_LOADING_HTML); tryUnlockLoad(dek); };
+    return;
   }
 }
 
@@ -1991,6 +2039,7 @@ async function plainEntry(){
     const r = await fetch('flag.json', {cache:'no-store'});
     if(r.ok){
       const f = await r.json();
+      if(!__fpGuard(f)) return;
       if(f.mode === 'closed'){
         gateShow('<div class="gate-closed"><div class="cico">🛡️</div><h2>看板暂未开放</h2><p>内容已临时收回，如需访问请联系看板管理员。</p></div>');
         return;

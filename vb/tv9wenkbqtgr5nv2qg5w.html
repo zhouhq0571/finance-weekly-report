@@ -412,7 +412,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="c189d52fcf2941464894df326514515aacbc1f4bf9c991bf2f779e41c1b7189e" data-fp="9dab3855605fc7b48c10b47ac584ea3e80eb62d62ae71c84b90a82ea1ba391e2">
+<body data-payload-sha="c189d52fcf2941464894df326514515aacbc1f4bf9c991bf2f779e41c1b7189e" data-fp="f555b48df336650cd5fd28d6c10d15d8239ace387f492a7ac94a9049a8567c15">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1045,8 +1045,16 @@ function buildOvView(){
   vendors.forEach(v => { v.ap.forEach((x,i) => totAmt[i] += x); v.cp.forEach((x,i) => totCnt[i] += x); tC += v.c; tA += v.a; });
   const hsAmt = new Array(nP).fill(0);
   vendors.forEach(v => { if(v.g === '恒生系' || (v.g2||[]).includes('恒生系')) v.ap.forEach((x,i) => hsAmt[i] += x); });
-  return { vendors, VMAP: map, totAmt, totCnt, hsAmt,
-    meta: Object.assign({}, OV.meta, { totA: tA, totC: tC, disC: dC, n: vendors.length }) };
+  const _meta = Object.assign({}, OV.meta, { totA: tA, totC: tC, disC: dC, n: vendors.length });
+  // 2026-12-13 口径统一（周老师"别不同的地方不同的数字"）：行业态 KPI 改用 meta.indYR 同业合计
+  // （与概览KPI/行业三图严格同口径：ov榜口径剔在途），明细厂商行/月度序列仍为明细口径（结构展示）
+  const _iy = (DET.meta && DET.meta.indYR) || null;
+  if(_iy){
+    let _c = 0; const _a = {};
+    __ovIndSet.forEach(k => { _c += (_iy.cnt[k]||0); _a[k] = _iy.amt[k]||0; });
+    _meta.totC = _c; _meta.totA = Math.round(Object.values(_a).reduce((s,x) => s + x, 0) * 100) / 100;
+  }
+  return { vendors, VMAP: map, totAmt, totCnt, hsAmt, meta: _meta };
 }
 function ovView(){
   if(!ovIndOn() || !DET) return OV;   // det 未就绪时暂回落全量（det 就绪后 setDet 自动重绘）
@@ -1392,7 +1400,7 @@ function renderIndCharts(){
     document.getElementById('indCell2').style.display = 'none';
     document.getElementById('indCell3').style.display = 'none';
     document.getElementById('indCell1T').textContent = '行业内 TOP10 厂商';
-    $('#indSub').textContent = `${[...__ovIndSet].map(k => IND_SHORT[k] || k).join('、')} · 全库累计（含在途/暂存库）`;
+    $('#indSub').textContent = `${[...__ovIndSet].map(k => IND_SHORT[k] || k).join('、')} · 行业内 TOP10 厂商（明细行口径）`;
     const fmtYi2 = v => v >= 10000 ? (v/10000).toFixed(1)+'亿' : Math.round(v)+'万';
     const top = ovView().vendors.slice().sort((a,b) => (b.a-a.a) || (b.c-a.c)).slice(0, 10);
     const W = 560, H = 400, padL = 46, padR = 40, padT = 18, padB = 44;

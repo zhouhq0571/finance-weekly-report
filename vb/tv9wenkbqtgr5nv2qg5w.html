@@ -412,7 +412,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="17b733eff0945ce0d15cb3f87c578d7c860374104cc5b202eb9cfc8d03b500f3" data-fp="eab18c237b983caf5eb2e4641346d0c5f20045f27a7b203bb26efe54addfd581">
+<body data-payload-sha="17b733eff0945ce0d15cb3f87c578d7c860374104cc5b202eb9cfc8d03b500f3" data-fp="c4a940e9a76027e43202e248fb824a78bae470ad0d273d98e4e6d15f1689541c">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -439,7 +439,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
     <div class="stat"><div class="lab">累计项目总数</div><div class="val num" id="sCnt">—</div><div class="trend" id="sCntSub"></div></div>
     <div class="stat"><div class="lab">累计覆盖厂商</div><div class="val num" id="sVen">—</div><div class="trend" id="sVenSub"></div></div>
     <div class="stat"><div class="lab">本期（同周报）</div><div class="val" id="sLast" style="font-size:16px;padding-top:4px">—</div><div class="trend" id="sLastSub"></div></div>
-    <div class="stat"><div class="lab" id="sFltLab">当期在途（暂存库）</div><div class="val num" id="sFlt">—</div><div class="trend" id="sFltSub"></div></div>
+    <div class="stat"><div class="lab" id="sFltLab">当期在途流水（暂存库）</div><div class="val num" id="sFlt">—</div><div class="trend" id="sFltSub"></div></div>
   </section>
 
   <div class="tabwrap">
@@ -1179,7 +1179,9 @@ function renderMeta(){
       __ovIndSet.forEach(k => { const e = (fl.byInd || {})[k]; if(e){ flCnt += e.cnt; flAmt += e.amt; } });
       flAmt = Math.round(flAmt * 100) / 100;
     }
-    $('#sFltLab').textContent = '当期在途（' + (fl.issue || '—') + ' 暂存库）' + (flOn ? '·行业口径' : '');
+    // 12-14 周老师"本期 vs 当期在途是否冗余"问案落地：标签点明"流水"属性——
+    // 本卡=暂存库实时流水（含在招滚入/未裁决/多厂商拆行），出刊清洗后才冻结为"本期（同周报）"正式数
+    $('#sFltLab').textContent = '当期在途流水（' + (fl.issue || '—') + ' 暂存库）' + (flOn ? '·行业口径' : '');
     $('#sFlt').innerHTML = fmtWan(flAmt).replace(' 亿','<small> 亿元</small>').replace(' 万','<small> 万元</small>');
     // 2026-12-02 周老师钦定：主数字=榜口径（同项目检索'仅当期库'）；库口径降格副行
     $('#sFltSub').textContent = flOn

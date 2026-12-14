@@ -412,7 +412,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="17b733eff0945ce0d15cb3f87c578d7c860374104cc5b202eb9cfc8d03b500f3" data-fp="949bcecc3ce7db7763933741a537cccb93d7e654a247071f0e1d6243f187f880">
+<body data-payload-sha="17b733eff0945ce0d15cb3f87c578d7c860374104cc5b202eb9cfc8d03b500f3" data-fp="882893db772ec7c8d44f057af3a7486e2b8fc9dc8e29e9f54933827a913af582">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -761,6 +761,8 @@ async function gateBoot(){
 }
 
 let __gFails = 0, __gBusy = false, __gAutoT = null;
+let __gDek = null;   // 12-14 根治：dek 提升为函数外层变量——原实现 let dek 在 try 块内，
+                     // 重试闭包引用即 ReferenceError（先显示加载中再抛错，重试键卡死实证根因）
 function gateLock(){
   let lastName = '';
   try{ lastName = localStorage.getItem(GATE_NAME_KEY) || ''; }catch(e){}
@@ -814,7 +816,7 @@ function gateLock(){
 async function tryUnlockLoad(dek){
   const prog = $('#gProg');
   try{
-    prog.style.display = '';
+    if(prog) prog.style.display = '';
     const dekKey = await crypto.subtle.importKey('raw', dek, 'AES-GCM', false, ['decrypt']);
     GATE._dekKey = dekKey;
     const ov = await loadPart('ov');
@@ -824,10 +826,10 @@ async function tryUnlockLoad(dek){
     __gBusy = false;
   }catch(e){
     __gBusy = false;
-    prog.style.display = 'none';
+    if(prog) prog.style.display = 'none';
     gateShow(GATE_RETRY_HTML);
     const rb = $('#gRetry');
-    if(rb) rb.onclick = () => { gateShow(GATE_LOADING_HTML); tryUnlockLoad(dek); };
+    if(rb) rb.onclick = () => { gateShow(GATE_LOADING_HTML); try{ tryUnlockLoad(dek); }catch(e3){ gateShow(GATE_RETRY_HTML); } };
   }
 }
 async function tryUnlock(name, pwd){
@@ -843,12 +845,12 @@ async function tryUnlock(name, pwd){
       km, {name:'AES-GCM', length:256}, false, ['decrypt']);
     // 11-17：按人验证——别名映射后只试该姓名名下的密钥包裹（不暴露他人存在性）
     const realName = GATE_ALIAS[name] || name;
-    let dek = null;
+    __gDek = null;
     for(const w of (GATE.wraps || [])){
       if(w.u !== realName) continue;
-      try{ dek = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64d(w.iv)}, kek, b64d(w.ct)); break; }catch(e){}
+      try{ __gDek = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64d(w.iv)}, kek, b64d(w.ct)); break; }catch(e){}
     }
-    if(!dek) throw new Error('bad credential');
+    if(!__gDek) throw new Error('bad credential');
     try{ localStorage.setItem(GATE_NAME_KEY, name); }catch(e){}   // 记住本次登录成功姓名
     // 免密会话记忆（11-15）：解锁成功即在本机留 30 分钟会话，期间免密直进
     try{
@@ -873,8 +875,9 @@ async function tryUnlock(name, pwd){
   // 12-11 报错归因根修：解密成功后的数据加载失败 ≠ 密码错——此前 loadPart 抛错会落进
   // 凭证 catch 显示"姓名或密码不正确"（周老师"密码没错却报错"实证根因之二，弱网冤案）。
   // 此后阶段独立 catch：给重试台，不动密码框、不计失败次数。
+  // 12-14 重试根治：dek 一律走外层 __gDek（原块内 const 对 catch(e2) 不可见，重试闭包 ReferenceError 卡死）。
   try{
-    const dekKey = await crypto.subtle.importKey('raw', dek, 'AES-GCM', false, ['decrypt']);
+    const dekKey = await crypto.subtle.importKey('raw', __gDek, 'AES-GCM', false, ['decrypt']);
     GATE._dekKey = dekKey;
     const ov = await loadPart('ov');     // 密码门期间已预取，此处通常秒回
     gateHide();
@@ -885,7 +888,7 @@ async function tryUnlock(name, pwd){
     prog.style.display = 'none';
     gateShow(GATE_RETRY_HTML);
     const rb = $('#gRetry');
-    if(rb) rb.onclick = () => { gateShow(GATE_LOADING_HTML); tryUnlockLoad(dek); };
+    if(rb) rb.onclick = () => { gateShow(GATE_LOADING_HTML); try{ tryUnlockLoad(__gDek); }catch(e3){ gateShow(GATE_RETRY_HTML); } };
     return;
   }
 }
@@ -922,14 +925,28 @@ function prefetchPayloads(){
   if(!GATE || !GATE.ov || __pre.__started) return;
   __pre.__started = true;
   for(const k of ['ov','det']){
-    __pre[k] = fetchFirstBytes(cdnUrls(GATE[k])).catch(e => { __pre[k] = null; throw e; });
+    // 12-14 预取失败静默置空（原 rethrow 产生未处理拒绝噪音，且 loadPart 会自行复取）
+    __pre[k] = fetchFirstBytes(cdnUrls(GATE[k])).catch(e => { __pre[k] = null; });
   }
 }
 /* 11-16 二阶提速：ov（概览~60KB）与 det（明细~1.1MB）分载荷——首屏只取 ov，det 后台静默补 */
+/* 12-14 冷启动根治（周老师"首载必失败、刷新才正常"实证）：预取失败的Promise不再直抛，
+   自动降级为现场复取；现场首取再失败则以放宽超时(25s)复取一次才抛错——CDN冷连接
+   （晨间首次访问/DNS+TLS冷启动超12s单源超时）从此不再把用户打进重试台。 */
 async function loadPart(key){
   const name = GATE[key];
+  let buf = null;
   const p = __pre[key]; __pre[key] = null;
-  const buf = p ? await p : await fetchFirstBytes(cdnUrls(name));
+  if(p){
+    try{ buf = await p; }catch(e){ buf = null; }   // 预取已失败：降级现场复取
+  }
+  if(!buf){
+    try{
+      buf = await fetchFirstBytes(cdnUrls(name));
+    }catch(e1){
+      buf = await fetchFirstBytes(cdnUrls(name), 25000);   // 放宽超时复取一次（仍失败才抛）
+    }
+  }
   const gz = await decryptBuf(buf);
   return JSON.parse(new TextDecoder().decode(await gunzip(gz)));
 }

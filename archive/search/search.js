@@ -305,8 +305,9 @@
       var it = r.it;
       var crumb = (it.ch ? escapeHtml(it.ch) : '') + (it.sec ? ' › ' + escapeHtml(it.sec) : '');
       var pdfTag = r.iss.level === 'pdf' ? '<span style="color:#a5aebd">📄PDF期' + (it.pg ? ' · 约第' + it.pg + '页' : '') + '</span> ' : '';
+      var urlTag = it.url ? '<span class="fws-cat" style="background:#eef4ff;color:#2b5fd9">🔗 原文</span> ' : '';
       html += '<a class="fws-item' + (idx === sel ? ' sel' : '') + '" data-i="' + idx + '">' +
-        '<div class="fws-crumb">' + (it.cat ? '<span class="fws-cat">' + escapeHtml(it.cat) + '</span>' : '') + pdfTag + crumb + '</div>' +
+        '<div class="fws-crumb">' + (it.cat ? '<span class="fws-cat">' + escapeHtml(it.cat) + '</span>' : '') + urlTag + pdfTag + crumb + '</div>' +
         '<div class="fws-title">' + markSnippet(it.t || '', it._nt, groups, null, 120) + '</div>' +
         '<div class="fws-snip">' + markSnippet(it.c || '', it._nc, groups, r.pos, 110) + '</div>' +
         (it.m ? '<div class="fws-meta">' + escapeHtml(it.m) + '</div>' : '') +
@@ -337,6 +338,9 @@
     if (!r) return;
     var q = input.value.trim();
     var iss = r.iss, anchor = r.it.a || '';
+    // 2026-12-16 往期补录条目：带原文 url 的结果直跳微信原文页（新标签），
+    // 不跳期号成稿页（补录无成稿锚点可跳）。
+    if (r.it.url) { window.open(r.it.url, '_blank'); return; }
     if (CFG.currentId && iss.id === CFG.currentId) {
       closeModal();
       locateInPage(q, anchor);

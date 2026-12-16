@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-12-13T21:25:33",
+ "builtAt": "2026-12-16T11:24:42",
  "issues": [
   {
    "id": "current",
@@ -284,6 +284,17 @@
    "pdfUrl": "https://www.kdocs.cn/l/cbrPMhrjvvB4",
    "level": "pdf",
    "items": 35,
+   "current": false,
+   "aliasOf": null
+  },
+  {
+   "id": "backfill-v347",
+   "label": "往期补录（12-09~13断供补录）",
+   "shard": "idx_backfill_v347.json",
+   "htmlUrl": null,
+   "pdfUrl": null,
+   "level": "backfill",
+   "items": 13,
    "current": false,
    "aliasOf": null
   }

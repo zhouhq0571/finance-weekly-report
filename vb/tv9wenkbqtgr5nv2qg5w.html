@@ -117,7 +117,6 @@ tr:hover .cmp,.cmp.on{opacity:1}
 /* 2026-12-11 需求2：概览顶部行业子看板切换条 */
 .ovindbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .ovindlab{font-size:12.5px;font-weight:700;color:#26324a;flex:none}
-.ovindhint{font-size:11.5px;color:var(--ink3)}
 .indcell{background:#fbfcfe;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;display:flex;flex-direction:column}
 .indcell>[id^="indBox"]{flex:1;display:flex;flex-direction:column;justify-content:center}
 .indcell h4{margin:0 0 2px;font-size:12.5px;color:var(--ink)}
@@ -250,10 +249,11 @@ body.host .tabs{position:static;top:auto}
 .drawer .dqbar .clr{border:none;background:none;color:var(--ink3);cursor:pointer;font-size:13px;padding:0 2px}
 mark.hl{background:#fff3bf;color:inherit;border-radius:2px;padding:0 1px}
 mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
-/* 2026-12-03 布局终版（周老师 UED 钦定）：行业加宽≈2倍（可显 2~3 个已选行业），
-   招采/厂商收窄让位（实操输简称，不需要宽）；第二行=项目名(跨1~5列)+按钮(第6列)，
-   按钮永不独占一行。基准=≥1500 桌面；1281-1499/901-1280/≤900 由下方媒体查询覆盖。 */
-.qgrid{display:grid;grid-template-columns:272px 80px 196px minmax(160px,20%) minmax(280px,24%) minmax(160px,20%);gap:10px;align-items:end}
+/* 2026-12-16 网页端紧凑化重做（周老师抓包"字段明显宽太多/项目名不必独占一行/争取少一行"）：
+   ≥1500 七格两行不变但全部改定宽上限（不再随屏宽拉伸），整体左对齐紧凑排布；
+   1281-1499 六列等比收紧；901-1280 由 3列×3行 改 5列×2行（省一行，周老师钦定目标）；
+   ≤900 手机单列不变。label 短名+不换行防竖排。 */
+.qgrid{display:grid;grid-template-columns:250px 74px 180px minmax(150px,220px) minmax(180px,250px) minmax(150px,220px);gap:8px 10px;align-items:end;justify-content:start}
 .qgrid > :nth-child(7){grid-row:2;grid-column:1/6}
 .qgrid > .qbtns{grid-row:2;grid-column:6;justify-content:flex-end}
 .qbtns{display:flex;gap:6px;align-items:flex-end}
@@ -316,20 +316,21 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
   .qgrid > .qbtns{grid-row:auto !important;grid-column:2/3 !important;justify-content:flex-end !important}
 }
 @media(max-width:1280px) and (min-width:901px){
-  /* 侧栏/中屏两行三列：第二行=招采/行业/厂商；第三行=项目名(跨1~2列)+按钮(第3列)，省一行 */
-  .qgrid{grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .qgrid > :nth-child(1){grid-column:1/2}
-  .qgrid > :nth-child(2){grid-column:2/3}
-  .qgrid > :nth-child(3){grid-column:3/4}
-  .qgrid > :nth-child(4){grid-column:1/2;grid-row:2}
-  .qgrid > :nth-child(5){grid-column:2/3;grid-row:2}
-  .qgrid > :nth-child(6){grid-column:3/4;grid-row:2}
-  .qgrid > :nth-child(7){grid-column:1/3;grid-row:3}
-  .qgrid > .qbtns{grid-column:3;grid-row:3;justify-content:flex-end}
+  /* 12-16  compact 2 行 5 列（周老师"争取少一行"）：行1=日期/范围/金额/招采/行业；
+     行2=厂商 | 项目名(跨2~4列) | 按钮(第5列)。前 3 格定宽，后 2 格弹性。 */
+  .qgrid{grid-template-columns:minmax(190px,228px) minmax(56px,68px) minmax(115px,145px) minmax(140px,250px) minmax(140px,250px);gap:8px;justify-content:start}
+  .qgrid > :nth-child(1){grid-column:1;grid-row:1}
+  .qgrid > :nth-child(2){grid-column:2;grid-row:1}
+  .qgrid > :nth-child(3){grid-column:3;grid-row:1}
+  .qgrid > :nth-child(4){grid-column:4;grid-row:1}
+  .qgrid > :nth-child(5){grid-column:5;grid-row:1}
+  .qgrid > :nth-child(6){grid-column:1;grid-row:2}
+  .qgrid > :nth-child(7){grid-column:2/5;grid-row:2;min-width:0}
+  .qgrid > .qbtns{grid-column:5;grid-row:2;justify-content:flex-end}
 }
 @media(max-width:1499px) and (min-width:1281px){
-  /* 中大屏：六列同结构等比分配（招采/厂商 1fr、行业 1.5fr 加宽） */
-  .qgrid{grid-template-columns:238px 74px 180px minmax(118px,1fr) minmax(200px,1.4fr) minmax(118px,1fr);gap:8px}
+  /* 中大屏：六列收紧带上限（12-16 紧凑化），左对齐不随屏宽拉伸 */
+  .qgrid{grid-template-columns:230px 70px 165px minmax(120px,210px) minmax(175px,240px) minmax(120px,210px);gap:8px;justify-content:start}
 }
 .itm{border-bottom:1px solid var(--line2);padding:10px 0}
 .itm .row1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
@@ -412,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="ae5abdbf28a6a051dbda6d3da6610e042af4df1002ff3e67771ea79247c8913e" data-fp="da6816487693dfca49fdb1f4a8b8aa00bf4cc3399a33bbf630058d2b855f4bc9">
+<body data-payload-sha="ae5abdbf28a6a051dbda6d3da6610e042af4df1002ff3e67771ea79247c8913e" data-fp="d85dd7eb7437b1c871033a716742e804806948924d1fa478179955155b1c5a54">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -455,10 +456,9 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
       <!-- 2026-12-11 周老师钦定需求2：行业子看板切换器（空=全行业=默认态；显式切换后本机记忆）。
            影响范围=概览全页（KPI/趋势/排行/对比线同口径重算）；厂商明细/项目检索/导出不过滤（避免双口径误导） -->
       <div class="ovindbar">
-        <span class="ovindlab">行业子看板</span>
+        <span class="ovindlab">行业（可多选）</span>
         <div class="indsel" style="flex:none;min-width:250px;max-width:460px"><button type="button" id="ovIndBtn" title="概览全页行业过滤：KPI/趋势图/厂商排行/置顶与临时对比线/在途卡均按所选行业重算；厂商明细、项目检索、导出不受此过滤影响">全行业</button><div class="indpop" id="ovIndPop"></div></div>
         <button class="btn" id="ovIndAll" type="button" style="flex:none;opacity:.55;cursor:default" title="当前为全行业看板">全行业 ✓</button>
-        <span class="ovindhint">多选为 OR 并集 · 切换后本机记忆</span>
       </div>
       <div class="card">
         <div class="chd"><h3>各期中标金额趋势</h3>
@@ -2023,6 +2023,7 @@ function runQuery(page){
   const amtFrom = parseAmtBound($('#qAmtFrom')), amtTo = parseAmtBound($('#qAmtTo'));
   const res = [];
   const curOnly = $('#qCur') && $('#qCur').checked;
+  if(!curOnly && window.__qInit){ try{ localStorage.setItem('vb_q_dates', JSON.stringify({from, to})); }catch(e){} }   // 12-16 记忆上次日期区间；仅当期库态日期不生效不写；__qInit 门防 initIndSel/ensureDet 初始化期 runQuery 用默认值覆写记忆
   const CUR_LIB = window.__CUR_LIB || '';
   for(const x of flat){
     if(curOnly && CUR_LIB && x.lb !== CUR_LIB) continue;   // 2026-12-02 仅当期库口径（周老师抓包两数对不上根治）
@@ -2149,7 +2150,14 @@ function showSugg(which){
 function bindQOnce(){
   if(__qBound) return; __qBound = true;
   const today = new Date(); const pad = n => String(n).padStart(2, '0');
-  $('#qTo').value = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+  // 2026-12-16 周老师钦定：起始日期默认当年1月1日（跨年/春节后自动跟随新年份），
+  // 并记忆上次检索日期区间（跨年窗口复用）；重置=清记忆回默认。
+  const defFrom = () => new Date().getFullYear() + '-01-01';
+  const defTo = () => today.getFullYear() + '-' + pad(today.getMonth()+1) + '-' + pad(today.getDate());
+  let dm = null;
+  try{ dm = JSON.parse(localStorage.getItem('vb_q_dates') || 'null'); }catch(e){}
+  $('#qTo').value = (dm && dm.to) || defTo();
+  $('#qFrom').value = (dm && dm.from) || defFrom();
   let t = null;
   const live = () => { clearTimeout(t); t = setTimeout(() => runQuery(0), 220); };
   ['qFrom','qTo','qAmtFrom','qAmtTo','qOrg','qVen','qTitle'].forEach(id => {
@@ -2163,14 +2171,16 @@ function bindQOnce(){
   document.addEventListener('mousedown', e => {
     if(!e.target.closest('.sugg')) $$('.suggbox').forEach(b => b.classList.remove('show'));
   });
+  window.__qInit = true;   // 12-16：检索区初始化完成闸——此前的程序化 runQuery（initIndSel refresh/ensureDet 回调）不写日期记忆
   $('#qGo').addEventListener('click', () => { clearTimeout(t); runQuery(0); });
   $('#qReset').addEventListener('click', () => {
-    $('#qFrom').value = window.__MIN_D || '2026-01-01'; $('#qTo').value = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+    $('#qFrom').value = defFrom(); $('#qTo').value = defTo();
     $('#qOrg').value = ''; $('#qVen').value = ''; $('#qTitle').value = '';
     $('#qAmtFrom').value = ''; $('#qAmtTo').value = '';
     resetIndSel(__qIndSet,'qIndBtn','全行业');   // 2026-12-03 行业多选重置
     __qSort = { k: 'd', dir: -1 };
     runQuery(0);
+    try{ localStorage.removeItem('vb_q_dates'); }catch(e){}   // 12-16：须放在 runQuery 之后——runQuery 会把重置后的默认日期写回记忆
   });
 }
 function initQPane(){

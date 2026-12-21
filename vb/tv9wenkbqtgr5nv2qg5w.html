@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="009d9c517cfbb44f7417ac50ecd6af12bd3d6ace83d3db3e00ef740d9f2f9403" data-fp="227b4bcd617dfe4ca9d243ab99b2c54127c9c2ca328bc19cdbc2404c916b7f1a">
+<body data-payload-sha="009d9c517cfbb44f7417ac50ecd6af12bd3d6ace83d3db3e00ef740d9f2f9403" data-fp="6a0d501d2d32f7a9ca7d3b51a2072af24f7555195ab12dc47b98202202151e12">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1186,7 +1186,7 @@ function renderMeta(){
     // 2026-12-02 周老师钦定：主数字=榜口径（同项目检索'仅当期库'）；库口径降格副行
     $('#sFltSub').textContent = flOn
       ? flCnt.toLocaleString() + ' 条（' + [...__ovIndSet].map(k => (typeof IND_SHORT !== 'undefined' ? IND_SHORT[k] : k) || k).join('、') + '口径）· 全行业在途 ' + (fl.cnt || 0).toLocaleString() + ' 条 · 截至 ' + (fl.asof || '—')
-      : (fl.cnt || 0).toLocaleString() + ' 条（同一项目多厂商中标按厂商计数） · ' + (fl.ven || 0) + ' 家厂商' + (fl.held ? ' · 挂起 ' + fl.held + ' 不入榜' : '') + (fl.curLibCnt ? ' · 库另 ' + fl.curLibCnt + ' 条待核' : '') + ' · 截至 ' + (fl.asof || '—');
+      : (fl.cnt || 0).toLocaleString() + ' 条（同一项目多厂商中标按厂商计数） · ' + (fl.ven || 0) + ' 家厂商' + (fl.held ? ' · 挂起 ' + fl.held + ' 不入榜' : '') + (fl.curLibCnt ? ' · 库另 ' + fl.curLibCnt + ' 条在途未成稿' : '') + ' · 截至 ' + (fl.asof || '—');
   }
   const nz = arr => (arr||[]).filter(v => !(v.c === 0 && v.a === 0)).length;
   $('#cOv').textContent = nz(OV.vendors) + ' 家';

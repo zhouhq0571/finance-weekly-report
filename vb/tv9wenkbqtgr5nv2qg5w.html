@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="17c0a6fe221b66832f3a7e00bcf5b27a673652440b0bad5bca59a7b177c0b0af" data-fp="13243ae8da1fd25c72094a4119a29c438075fc74fd80bf82474f0b7d6f0b05d2">
+<body data-payload-sha="17c0a6fe221b66832f3a7e00bcf5b27a673652440b0bad5bca59a7b177c0b0af" data-fp="edab29885682c9ed6cd7269b13987a8a5e46b8ec579b8a411d5bf108afffce3a">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1150,9 +1150,9 @@ function renderMeta(){
   // 11-15 周老师功能增进：备注改为披露口径（多少条有金额、占比多少）
   const _dc = m.disC ?? OV.meta?.disC ?? 0, _tc = m.totC ?? OV.meta?.totC ?? 0;
   const _pct = _tc ? Math.round(_dc / _tc * 100) : 0;
-  $('#sAmtSub').textContent = `${_dc.toLocaleString()} 条披露金额（占全部项目约 ${_pct}%）`;
+  $('#sAmtSub').textContent = `${_dc.toLocaleString()} 条披露金额（厂商计次口径，占全部项目约 ${_pct}%）`;   // 12-23 周老师钦定：副行点明口径，与项目检索项目口径区分
   $('#sCnt').textContent = (m.totC ?? 0).toLocaleString();
-  $('#sCntSub').textContent = V === OV ? '条中标记录' : `条中标记录（${[...__ovIndSet].map(k => (typeof IND_SHORT !== 'undefined' ? IND_SHORT[k] : k) || k).join('、')}口径）`;
+  $('#sCntSub').textContent = V === OV ? '条中标记录（厂商计次口径）' : `条中标记录（厂商计次口径 · ${[...__ovIndSet].map(k => (typeof IND_SHORT !== 'undefined' ? IND_SHORT[k] : k) || k).join('、')}）`;
   $('#sVen').textContent = (m.n ?? 0).toLocaleString();
   $('#sVenSub').textContent = '家有中标记录厂商';
   const ps = OV.periods || [], n = ps.length;
@@ -2104,7 +2104,7 @@ function renderQRes(){
     else if(v > __bestAmt[k]) __bestAmt[k] = v;
   }
   for(const k in __bestAmt) qsum += __bestAmt[k];
-  box.innerHTML = `<div class="rline"><span>命中 <b>${total}</b> 条（厂商计次，去重 ${undupN} 个项目） · 日期区间 ${esc(from)} ~ ${esc(to)}${amtCondText()}${undisc ? ` · 其中未披露 ${undisc}` : ''} · 合计披露 ${fmtWan(qsum)}（按去重项目）</span><span style="display:flex;gap:8px;align-items:center"><span style="color:var(--ink3)">项目名带链接 · 点厂商名打开厂商画像</span><button class="btn btn-ghost xbtn" id="qXls" style="display:none;padding:3px 10px;font-size:11.5px">📋 导出结果 Excel</button></span></div>
+  box.innerHTML = `<div class="rline"><span>命中 <b>${total}</b> 条（厂商计次，去重 ${undupN} 个项目） · 日期区间 ${esc(from)} ~ ${esc(to)}${amtCondText()}${undisc ? ` · 其中未披露 ${undisc}` : ''} · 合计披露 <b>${fmtWan(qsum)}</b>（<b>项目口径</b> · 按去重项目）</span><span style="display:flex;gap:8px;align-items:center"><span style="color:var(--ink3)">项目名带链接 · 点厂商名打开厂商画像</span><button class="btn btn-ghost xbtn" id="qXls" style="display:none;padding:3px 10px;font-size:11.5px">📋 导出结果 Excel</button></span></div>
     <div class="tblwrap box"><table class="tb"><colgroup><col style="width:96px"><col><col style="width:210px"><col style="width:130px"><col style="width:100px"></colgroup>
     <thead><tr><th class="sortable" data-sk="d">日期<span class="sarr">${__qSort.k==='d'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th>项目名称</th><th class="sortable" data-sk="os">招采单位<span class="sarr">${__qSort.k==='os'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th class="sortable" data-sk="vn">中标厂商<span class="sarr">${__qSort.k==='vn'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th class="sortable" data-sk="amt">金额(万)<span class="sarr">${__qSort.k==='amt'?(__qSort.dir>0?'▲':'▼'):''}</span></th></tr></thead>
     <tbody>${rows}</tbody></table></div>

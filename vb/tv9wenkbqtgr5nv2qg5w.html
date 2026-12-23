@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="b29ff9382f95e3004e5cdda2e7a8dd64f89a14594579781d518694e688854672" data-fp="c9e85cf3593ca31b5faf510230b6cc36e4467fc9d3f0692ac8b6e4f2fa65b472">
+<body data-payload-sha="b29ff9382f95e3004e5cdda2e7a8dd64f89a14594579781d518694e688854672" data-fp="025dc92d1292e8954e8cc7522eaee571056927cb00336f4e9801b8a59dc553a6">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1918,7 +1918,7 @@ function buildQFlat(){
   QFLAT = [];
   Object.keys(DETMAP).forEach(n => {
     const v = DETMAP[n];
-    (v.items || []).forEach(x => QFLAT.push({ d: x.d || '', p: x.p || '', u: x.u || '', os: x.os || '', of: x.of || '', amt: x.amt, note: x.note || '', vn: n, vfull: v.full || '', lb: x.lb || '', ind: x.ind || '' }));
+    (v.items || []).forEach(x => QFLAT.push({ d: x.d || '', p: x.p || '', u: x.u || '', os: x.os || '', of: x.of || '', amt: x.amt, note: x.note || '', vn: n, vfull: v.full || '', lb: x.lb || '', ind: x.ind || '', i: x.i || '', mk: x.mk || null }));   // 12-23 二十四轮：带条目id+金额去重键（检索统计同概览口径恒等）
   });
   QFLAT.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   return QFLAT;

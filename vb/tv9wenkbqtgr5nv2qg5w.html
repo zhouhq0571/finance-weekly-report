@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="464abe65c8a9e1c94c45ce032331e41a0e3696de1d789bccddd62e8a3860093a" data-fp="f2bc1a5296c2f5eeaab44fe8c92695281236692604f2bc941356ec572c3a5b47">
+<body data-payload-sha="464abe65c8a9e1c94c45ce032331e41a0e3696de1d789bccddd62e8a3860093a" data-fp="813cc22f47746674fe094d1857619d59bee449ea8b978ba4f353654d152d6324">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1159,7 +1159,14 @@ function renderMeta(){
     (vend || []).forEach(v => (v.items || []).forEach(x => S.add((x.p || '').replace(st, '').replace(/ /g, '') + '␟' + (x.d || '').slice(0, 7))));
     return S.size;
   };
-  const _pn = __cntProj(V.vendors);
+  // 12-23 修：ov.vendors 是聚合行（无 items），去重项目数须取 det 明细行计算；
+  // 全部态直接用构建落盘的 meta.projN（构建副闸保证=det可复现值），行业态按所选行业过滤 det 行现算。
+  let _pn;
+  if(V === OV){ _pn = (OV.meta && OV.meta.projN) || __cntProj(DET && DET.vendors); }
+  else{
+    const _inds = __ovIndSet;
+    _pn = __cntProj((DET && DET.vendors || []).filter(v => (v.items || []).some(x => _inds.has(x.ind || '其他'))));
+  }
   $('#sCnt').textContent = _pn.toLocaleString();
   $('#sCntSub').textContent = V === OV ? '个去重项目 · 按公告计 ' + (m.totC ?? 0).toLocaleString() + ' 条记录'
     : `个去重项目 · 按公告计 ${(m.totC ?? 0).toLocaleString()} 条记录（${[...__ovIndSet].map(k => (typeof IND_SHORT !== 'undefined' ? IND_SHORT[k] : k) || k).join('、')}）`;

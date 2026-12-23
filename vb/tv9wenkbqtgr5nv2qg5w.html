@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="17c0a6fe221b66832f3a7e00bcf5b27a673652440b0bad5bca59a7b177c0b0af" data-fp="888d990f2d85b7ba335702234671a5c38142844b22aa907b0f58941d69f86f6c">
+<body data-payload-sha="17c0a6fe221b66832f3a7e00bcf5b27a673652440b0bad5bca59a7b177c0b0af" data-fp="13243ae8da1fd25c72094a4119a29c438075fc74fd80bf82474f0b7d6f0b05d2">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -2156,7 +2156,9 @@ function bindQOnce(){
   const defTo = () => today.getFullYear() + '-' + pad(today.getMonth()+1) + '-' + pad(today.getDate());
   let dm = null;
   try{ dm = JSON.parse(localStorage.getItem('vb_q_dates') || 'null'); }catch(e){}
-  $('#qTo').value = (dm && dm.to) || defTo();
+  // 12-23 周老师问案修正：截止日恒为当天动态（不再吃记忆——跨天打开会显示旧日期造成"数据缺最近两天"错觉）；
+  // 起始日仍吃记忆（跨年窗口复用），重置照旧双双回默认
+  $('#qTo').value = defTo();
   $('#qFrom').value = (dm && dm.from) || defFrom();
   let t = null;
   const live = () => { clearTimeout(t); t = setTimeout(() => runQuery(0), 220); };

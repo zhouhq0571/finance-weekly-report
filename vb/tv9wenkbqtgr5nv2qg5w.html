@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="9d9305afffc6c728c31c8465b3171ad9997dc5113332b0817d76ea5f799c0bc8" data-fp="a120016f0a1046b9616c5e04b458df0211e7053039b75c0ecc47305b5d2814ae">
+<body data-payload-sha="9d9305afffc6c728c31c8465b3171ad9997dc5113332b0817d76ea5f799c0bc8" data-fp="b519ab36742c4582e84ee7f034753c74f8b93086d351111dfdb82f5cd0c7a10d">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1056,6 +1056,14 @@ function buildOvView(){
       if(x.pi >= 0 && x.pi < nP){ cp[x.pi]++; ap[x.pi] += (+x.amt || 0); }
     });
     if(!c) return;   // 该行业无中标记录的厂商不入子看板（含全零行）
+    // 12-24 周老师抓包"理财子行业第3厂商是'-'桶"：- 桶/未披露占位只进检索明细、不占厂商行
+    // （与全行业 ov.vendors 剔 JUNK_N 完全同口径）。但其量仍计入月度 totAmt/totCnt 序列（JUNK 桥语义），
+    // 保证行业态月度序列/合计不因剔除占位行而少账。
+    if(['-', '', '—', '待定', '未披露', '未显示', '【中标人待核】'].includes(String(v.n || '').trim())){
+      cp.forEach((x,i) => { if(i >= 0 && i < nP) totCnt[i] += x; });
+      ap.forEach((x,i) => { if(i >= 0 && i < nP) totAmt[i] += x; });
+      return;
+    }
     const ov = OVMAP[v.n] || {};
     map[v.n] = { n: v.n, full: v.full || ov.full || '', g: ov.g !== undefined ? ov.g : v.g, g2: ov.g2 || v.g2, c, a, ap, cp };
   });

@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="7eed71b17fadaaa80d0f069d5de8fefe5ce2ea5133be8b5aad38abd161ca99a9" data-fp="1fb4d5e3be6afd6634acbdb93e2534f5c332a7aa5cb5849bb9cb52f2aa5a1732">
+<body data-payload-sha="7eed71b17fadaaa80d0f069d5de8fefe5ce2ea5133be8b5aad38abd161ca99a9" data-fp="ce5c5159c0abe40f3f0034db02082b24f383db3e9976b32b9fbf4590e27801e4">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1944,7 +1944,7 @@ function buildQFlat(){
   QFLAT = [];
   Object.keys(DETMAP).forEach(n => {
     const v = DETMAP[n];
-    (v.items || []).forEach(x => QFLAT.push({ d: x.d || '', p: x.p || '', u: x.u || '', os: x.os || '', of: x.of || '', amt: x.amt, note: x.note || '', vn: n, vfull: v.full || '', lb: x.lb || '', ind: x.ind || '', i: x.i || '', mk: x.mk || null, pk: x.pk || '' }));   // 12-25 补 pk 透传：不改 pk 导致'0个去重项目' bug   // 12-23 二十四轮：带条目id+金额去重键（检索统计同概览口径恒等）
+    (v.items || []).forEach(x => QFLAT.push({ d: x.d || '', p: x.p || '', u: x.u || '', os: x.os || '', of: x.of || '', amt: x.amt, note: x.note || '', vn: n, vfull: v.full || '', lb: x.lb || '', ind: x.ind || '', i: x.i || '', mk: x.mk || null, pk: x.pk || '', ac: x.ac || 0 }));   // 12-25 补 pk 透传：不改 pk 导致'0个去重项目' bug   // 12-23 二十四轮：带条目id+金额去重键（检索统计同概览口径恒等）
   });
   QFLAT.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
   return QFLAT;

@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="b87d2f105a6e6f96facda0877b5e803f3eaf186aeefaaa6d7e3714f6731f5707" data-fp="35110f12e8842de3a352e075573be0381abbfb2361049794dd645c2edd8a1f99">
+<body data-payload-sha="b87d2f105a6e6f96facda0877b5e803f3eaf186aeefaaa6d7e3714f6731f5707" data-fp="53c8db1e76f095f4385b2d7a02d07cc0e9413f52334bff308f0ad540dcfb2064">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -2293,6 +2293,50 @@ function initNewsTab(){
   window.__stgNewsEnter = runStgNews;
 }
 /* 12-29 暂存库实时新闻检索（DET.news 由构建脚本随 det 加密包/内联包下发，点标题新标签直达 source_url） */
+/* 空关键词默认「近期重要新闻速读」重要性打分（纯客户端零模型，面向金融IT/银行信托读者）：
+   监管政策与货币 > 行业并购/风险/重大事项 > 高管任免与反腐 > 头部机构加成；支行网点宣传/党建培训类降权防刷屏。 */
+function nwScore(r){
+  const t = r.t || '', body = (r.x || '').slice(0, 240);
+  let s = 0;
+  const has = (w, txt) => (txt || '').includes(w);
+  const any = (arr, txt) => arr.some(w => has(w, txt));
+  // 1. 监管与宏观政策（最高权重）
+  if(any(['中国人民银行','央行','金融监管总局','金监总局','国家金融监督管理总局','证监会','国务院','金融法','商业银行法','人民银行法','存款保险'], t)) s += 32;
+  if(any(['LPR','降准','降息','再贷款','MLF','中期借贷便利','公开市场操作','资本管理','流动性管理','系统重要性银行','金融数据','数据安全管理办法','人工智能','AI监管','算法'], t)) s += 16;
+  if(any(['政策','管理办法','征求意见稿','通知','指引','批复','试点','新规'], t) && s >= 32) s += 10;
+  // 2. 行业结构/风险/重大事项
+  if(any(['吸收合并','兼并重组','合并重组','解散','破产','注销','风险处置','违规放贷','罚单','行政处罚','罚款','违约','上市','IPO','复牌'], t)) s += 24;
+  if(any(['数字人民币','信创','金融科技','大模型','核心系统','数据要素','跨境支付','多边央行数字货币桥'], t)) s += 12;
+  // 3. 高管人事与反腐
+  if(any(['董事长','行长','总经理','副行长','总裁','监事长'], t) && any(['任','履新','获批','核准','辞任','卸任','调整','空缺'], t)) s += 18;
+  if(any(['严重违纪违法','接受审查','接受调查','被调查','审查调查','留置','开除党籍'], t)) s += 24;
+  // 4. 头部机构加成（标题全值、正文半值；全国级大行动向优先于地方支行小事）
+  const heads = ['工商银行','农业银行','中国银行','建设银行','交通银行','邮储银行','工行','农行','建行','招行','招商银行','兴业银行','浦发银行','中信银行','民生银行','光大银行','平安银行','六大行','国有大行','股份行','城商行','农商行','理财子','中信证券','中金公司','国家开发银行','进出口银行','农业发展银行'];
+  if(any(heads, t)) s += 10; else if(any(heads, body)) s += 4;
+  // 5. 网点宣传/内部活动类降噪（不删只沉底）
+  if(any(['支行','社区','网点','乡村','校园'], t) && !any(['严重违纪违法','接受审查','罚款','处罚','合并','解散','行长','董事长'], t)) s -= 18;
+  if(any(['金融知识普及','反假币','宣传活动','宣讲','党建','主题党日','工会','运动会','健步走','志愿','慰问','趣味','知识竞赛','技能比赛','合规文化','读书'], t) && s < 40) s -= 25;
+  // 6. 新鲜度微加成（相对池内最新日期，近 0 天最高，往前递减）
+  const poolMax = (DET && DET.news && DET.news.length) ? (DET.news[0].d || '') : '';
+  const diff = (Date.parse(poolMax + 'T00:00:00') - Date.parse((r.d || '') + 'T00:00:00')) / 86400000;
+  if(!isNaN(diff) && diff >= 0) s += Math.max(0, 12 - diff * 3);
+  return s;
+}
+function nwDefaultTop(pool){
+  if(!pool.length) return { rows: [], nRecent: 0 };
+  const maxD = pool.reduce((m, r) => (r.d > m ? r.d : m), '');
+  const cutoff = new Date(Date.parse(maxD + 'T00:00:00') - 2 * 86400000);
+  const _p2 = n => String(n).padStart(2, '0');
+  const cstr = isNaN(cutoff.getTime()) ? '' : `${cutoff.getFullYear()}-${_p2(cutoff.getMonth() + 1)}-${_p2(cutoff.getDate())}`;
+  const decorated = pool.map(r => ({ r, s: nwScore(r) }));
+  const byScore = (a, b) => (b.s - a.s) || (a.r.d < b.r.d ? 1 : a.r.d > b.r.d ? -1 : 0);
+  const recent = decorated.filter(x => x.r.d >= cstr).sort(byScore);
+  const older = decorated.filter(x => x.r.d < cstr).sort(byScore);
+  const topR = recent.slice(0, 100);
+  const need = 100 - topR.length;
+  const rows = topR.concat(older.slice(0, Math.max(0, need))).map(x => x.r);
+  return { rows, nRecent: topR.length, scores: new Map(decorated.map(x => [x.r.i || x.r.t, x.s])) };
+}
 function nwEscHi(text, terms){
   let h = esc(text || '');
   (terms || []).forEach(t => {
@@ -2326,10 +2370,16 @@ function runStgNewsInner(){
       return terms.every(t => hay.includes(t));
     });
   }
-  const shown = terms.length ? hits.slice(0, 100) : hits.slice(0, 40);
-  const curN = ((DET && DET.news) || []).filter(r => r.c === 1).length;
+  let shown, scores = null, nRecent = 0;
+  if(terms.length){
+    shown = hits.slice(0, 100);
+  } else {
+    const dft = nwDefaultTop(hits);
+    shown = dft.rows; scores = dft.scores || new Map(); nRecent = dft.nRecent;
+  }
   if(!terms.length){
-    sum.textContent = `未输入关键词，展示最新入库 ${shown.length} 条（当前范围共 ${pool.length} 条，全部池 ${((DET && DET.news) || []).length} 条，其中当期 ${curN} 条） · 点标题打开原文链接`;
+    const nFill = shown.length - nRecent;
+    sum.textContent = `📖 近期要闻速读：近 3 天精选 ${nRecent} 条${nFill ? '＋此前高分补足 ' + nFill + ' 条' : ''}，共 ${shown.length} 条（按重要性排序 · 带「重点」标为监管/重大事件/高管重磅） · 点标题打开原文链接 · 输入关键词即切检索`;
   } else {
     sum.textContent = `暂存库命中 ${hits.length} 条（当前范围：${scope === 'issue' ? '仅当期库' : '全部池'}） · 点标题新标签直达原文${hits.length > 100 ? ' · 仅显示前 100 条，请细化关键词' : ''} · 查已定稿历史期请点上方「去周报成稿检索」`;
   }
@@ -2346,7 +2396,8 @@ function runStgNewsInner(){
     const titleHtml = /^https?:\/\//i.test(r.u || '')
       ? `<a class="nw-link" href="${esc(r.u)}" target="_blank" rel="noopener">${nwEscHi(r.t, terms)} ↗</a>`
       : `<span class="nw-link" style="color:#334155">${nwEscHi(r.t, terms)}</span>`;
-    return `<div class="nw-card"><div class="nw-meta"><span class="nw-badge ${r.c === 1 ? '' : 'prev'}">${r.c === 1 ? '当期库' : '上期库'}</span><span>${esc(r.d)}</span><span>${esc(r.s || '')}</span>${r.o ? `<span>机构：${esc(r.o)}</span>` : ''}</div>${titleHtml}${snip ? `<div class="nw-snip">${nwEscHi(snip, terms)}</div>` : ''}</div>`;
+    const imp = scores && (scores.get(r.i || r.t) || 0) >= 50 ? '<span class="nw-badge" style="background:#fef3c7;color:#b45309">🔥 重点</span>' : '';
+    return `<div class="nw-card"><div class="nw-meta"><span class="nw-badge ${r.c === 1 ? '' : 'prev'}">${r.c === 1 ? '当期库' : '上期库'}</span>${imp}<span>${esc(r.d)}</span><span>${esc(r.s || '')}</span>${r.o ? `<span>机构：${esc(r.o)}</span>` : ''}</div>${titleHtml}${snip ? `<div class="nw-snip">${nwEscHi(snip, terms)}</div>` : ''}</div>`;
   }).join('');
 }
 function bindTabs(){

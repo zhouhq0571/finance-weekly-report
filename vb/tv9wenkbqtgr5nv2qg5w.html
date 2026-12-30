@@ -678,7 +678,7 @@ const SEAL_URI = /*__SEAL__*/'data:image/gif;base64,R0lGODdhhACEAOMAAP8AAP////8f
 const TOPSEAL_URI = /*__TOPSEAL__*/'seal-top.png';   // 11-19 封面签章：11-20 起外网版注入 'seal-top.png' 外链（独立静态文件并行加载不阻塞首屏）；空则封面不显示，组件版静默跳过
 const GATE_NAME_KEY = 'vb_gate_user_v1';   // 上次登录成功的姓名（本机记忆，预填用）
 const GATE_ALIAS = (typeof GATE !== 'undefined' && GATE) ? (GATE.aliases || {}) : {};
-const VB_TRACK_MAP = {};
+const VB_TRACK_MAP = {"周老师": "https://api.restful-api.dev/objects/ff808181a2289a8e01a2c4a5eae62bb8", "王锋": "https://api.restful-api.dev/objects/ff808181a2289a8e01a2c4a5f5b02bb9", "洪小杰": "https://api.restful-api.dev/objects/ff808181a2289a8e01a2c4a605852bba", "李书波": "https://api.restful-api.dev/objects/ff808181a2289a8e01a2c4a611452bbb", "朱成程": "https://api.restful-api.dev/objects/ff808181a2289a8e01a2c4a64f192bbc", "柴科平": "https://api.restful-api.dev/objects/ff808181a2289a8e01a2c4a6a4032bbf"};
 let __gUser = '';   // 12-30 登录统计：本次解锁的规范姓名
 async function __vbTrack(u){
   try{

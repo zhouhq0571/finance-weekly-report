@@ -278,10 +278,33 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 .suggbox .sg-i .amt{color:var(--ink3);font-size:11px;white-space:nowrap}
 .qres{margin-top:12px}
 .qres .rline{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink2);margin-bottom:6px;flex-wrap:wrap;gap:6px}
-.qpages{display:flex;justify-content:center;gap:8px;margin-top:10px;align-items:center}
-.qpages button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 12px;font-size:12px;cursor:pointer}
+.qpages{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;row-gap:6px;margin-top:10px;align-items:center}
+.qpages button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;color:var(--ink)}
 .qpages button:disabled{opacity:.4;cursor:default}
+.qpages button.pn{min-width:29px;padding:4px 7px;text-align:center}
+.qpages button.pn.on{background:#0b5cad;color:#fff;border-color:#0b5cad;font-weight:600;cursor:default}
 .qpages .pi{font-size:12px;color:var(--ink2)}
+.qpages .qell{font-size:12px;color:var(--ink3);padding:0 2px}
+.qjump{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink2);margin-left:4px}
+.qjump input{width:58px;border:1px solid var(--line);border-radius:7px;padding:4px 5px;font-size:12px;text-align:center;color:var(--ink)}
+.qps{border:1px solid var(--line);border-radius:7px;padding:4px 5px;font-size:12px;background:#fff;color:var(--ink2);cursor:pointer}
+.qfitinfo{font-size:11px;color:var(--ink3);margin-left:2px}
+/* 项目检索窄屏横滚模式：默认 col2 被压成160px致标题折6行，放宽标题列使单行2行内收束 */
+#qRes .tblwrap.sq table.tb{min-width:840px}
+#qRes .tblwrap.sq .tb col:nth-child(2){width:380px}
+@media (max-width:767px){
+  .qres .rline{font-size:11px;line-height:1.35;margin-bottom:4px}
+  .qjump input{width:48px}
+  .qfitinfo{display:none}
+  #qRes .qpages{gap:4px}
+  #qRes .qpages button{padding:3px 8px}
+  #qRes .qpages button.pn{min-width:26px;padding:3px 5px}
+}
+@media (orientation:landscape) and (max-height:560px){
+  .tb td{padding:4px 8px}
+  .tb th{padding:5px 8px}
+  .qpages{margin-top:6px}
+}
 .tb th.sortable{cursor:pointer;user-select:none;white-space:nowrap}
 .tb th.sortable:hover{color:#0b5cad}
 .tb th .sarr{font-size:10px;margin-left:3px;color:#0b5cad}
@@ -413,7 +436,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="6b95b77864e70d02083114b9e1179fb3821085a2e7dc06f0c35882c7a63632eb" data-fp="c5a2e7620c558605e2e77218d293b31ebdb7274e991a492e9fc88d90aa037038">
+<body data-payload-sha="6b95b77864e70d02083114b9e1179fb3821085a2e7dc06f0c35882c7a63632eb" data-fp="b407cbf0976bc66de2ce1f9ad87290f8824d2c5d1e6766dde67a60811a9f8690">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1999,6 +2022,7 @@ function bindDrawerQ(){
 /* ================= 项目检索主tab（11-17 周老师需求②） ================= */
 let QFLAT = null, __qRes = [], __qPage = 0, __qBound = false, __qInited = false;
 const Q_PAGE = 50;
+let __qPsCur = 0, __qAutoKey = '';
 const QREC_ORG = 'vb_q_org5', QREC_VEN = 'vb_q_ven5';
 function qRecents(key){ try{ return JSON.parse(localStorage.getItem(key) || '[]'); }catch(e){ return []; } }
 function qPushRecent(key, val){
@@ -2160,14 +2184,176 @@ function runQuery(page){
   if(vkw.length)  qPushRecent(QREC_VEN, $('#qVen').value);
   renderQRes();
 }
-function renderQRes(){
+function qPsMode(){
+  try{ const v = localStorage.getItem('vb_q_ps_mode'); if(v) return v; }catch(e){}
+  return 'auto';
+}
+function qBounds(){
+  const w = window.innerWidth || 1024, h = window.innerHeight || 800;
+  if(h < 500) return { min: 2, max: 20 };          // 手机横屏等超矮视口，保2行免表内滚屏
+  if(w < 768) return { min: 3, max: 30 };          // 手机
+  if(w < 1100) return { min: 4, max: 40 };         // 平板
+  return { min: 6, max: 60 };                      // 电脑桌面/大屏
+}
+function qGuessPs(){
+  const vh = window.innerHeight || 800, w = window.innerWidth || 1024;
+  const b = qBounds();
+  const rowH = w < 768 ? 52 : 35;
+  return Math.max(b.min, Math.min(b.max, Math.floor((vh - 250) / rowH)));
+}
+function qPagerHtml(pages){
+  const cur = __qPage + 1;
+  const winN = 7;   // 当前页±3共7个连续页码：相邻页码恒≥5（pages不足7时全量列出）
+  let st = Math.max(1, Math.min(cur - 3, pages - winN + 1));
+  let en = Math.min(pages, st + winN - 1);
+  st = Math.max(1, en - winN + 1);
+  let nums = '';
+  if(st > 1){
+    nums += `<button class="pn" data-pg="1">1</button>`;
+    if(st > 2) nums += `<span class="qell">…</span>`;
+  }
+  for(let p = st; p <= en; p++){
+    nums += `<button class="pn${p === cur ? ' on' : ''}" data-pg="${p}" ${p === cur ? 'disabled' : ''}>${p}</button>`;
+  }
+  if(en < pages){
+    if(en < pages - 1) nums += `<span class="qell">…</span>`;
+    nums += `<button class="pn" data-pg="${pages}">${pages}</button>`;
+  }
+  const mode = qPsMode();
+  const opts = [['auto','自适应行数'],['10','10条/页'],['20','20条/页'],['30','30条/页'],['50','50条/页']]
+    .map(([v, t]) => `<option value="${v}"${mode === v ? ' selected' : ''}>${t}</option>`).join('');
+  const info = (mode === 'auto') ? `<span class="qfitinfo" title="按当前设备屏幕高度自动测算，避免表内再滚屏">自适应 ${__qPsCur} 条/页</span>` : '';
+  const shown = Math.min(__qPsCur, Math.max(0, __qRes.length - __qPage * __qPsCur));
+  return `<div class="qpages">
+    <button id="qPrev" ${__qPage<=0?'disabled':''}>‹ 上一页</button>
+    ${nums}
+    <button id="qNext" ${__qPage>=pages-1?'disabled':''}>下一页 ›</button>
+    <span class="qjump">跳至<input id="qJumpIn" type="number" min="1" max="${pages}" inputmode="numeric" placeholder="${cur}" aria-label="跳转页码">页<button id="qJumpGo">确定</button></span>
+    <select id="qPsSel" class="qps" title="默认按屏幕高度自适应每页条数">${opts}</select>
+    ${info}
+    <span class="pi">共 ${pages} 页 · 本页 ${shown} 条</span>
+  </div>`;
+}
+function qScrollResTop(){
+  const r = document.getElementById('qRes');
+  if(!r) return;
+  const tabs = document.querySelector('.tabs');
+  const reserve = (tabs && getComputedStyle(tabs).position === 'sticky') ? (tabs.offsetHeight + 6) : 10;
+  const y = r.getBoundingClientRect().top + window.scrollY - reserve;
+  window.scrollTo(0, Math.max(0, Math.round(y)));
+}
+function qGoPage(p, scroll){
+  const ps = __qPsCur || Q_PAGE;
+  const pages = Math.max(1, Math.ceil(__qRes.length / ps));
+  p = Math.max(0, Math.min(pages - 1, p));
+  __qPage = p;
+  renderQRes(0);
+  if(scroll !== false) qScrollResTop();
+}
+function bindQPager(pages){
+  const pv = document.getElementById('qPrev'), nx = document.getElementById('qNext');
+  if(pv) pv.onclick = () => qGoPage(__qPage - 1, true);
+  if(nx) nx.onclick = () => qGoPage(__qPage + 1, true);
+  document.querySelectorAll('#qRes .qpages button.pn[data-pg]').forEach(b => {
+    b.onclick = () => qGoPage(parseInt(b.dataset.pg, 10) - 1, true);
+  });
+  const ji = document.getElementById('qJumpIn'), jg = document.getElementById('qJumpGo');
+  const doJump = () => {
+    const v = parseInt(ji && ji.value, 10);
+    if(!v || v < 1){ if(ji){ ji.value = ''; ji.focus(); } return; }
+    qGoPage(v - 1, true);
+  };
+  if(jg) jg.onclick = doJump;
+  if(ji) ji.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); doJump(); } });
+  const sel = document.getElementById('qPsSel');
+  if(sel) sel.onchange = () => {
+    try{ localStorage.setItem('vb_q_ps_mode', sel.value); }catch(e){}
+    if(sel.value === 'auto'){ __qPsCur = qGuessPs(); __qAutoKey = ''; }
+    renderQRes(0);
+  };
+}
+function qAutoFitAdjust(_fitPass, doFit){
+  const box = document.getElementById('qRes');
+  if(!box) return;
+  const wrap = box.querySelector('.tblwrap.box');
+  const pager = box.querySelector('.qpages');
+  if(!wrap || !pager) return;
+  const mode = qPsMode();
+  if(mode !== 'auto'){
+    wrap.style.maxHeight = 'none';   // 手动指定条数时一次全展示，取消容器内二次滚屏
+    window.__qLastFit = { ps: __qPsCur, rendered: box.querySelectorAll('tbody tr').length,
+      pages: Math.ceil(__qRes.length / (__qPsCur || 1)), innerScroll: wrap.scrollHeight > wrap.clientHeight + 2, mode, vh: window.innerHeight };
+    return;
+  }
+  if(box.getClientRects().length === 0) return;   // 面板隐藏时不误测高度
+  const vh = window.innerHeight || 800;
+  const tabs = document.querySelector('.tabs');
+  const tabsH = (tabs && getComputedStyle(tabs).position === 'sticky') ? tabs.offsetHeight + 6 : 10;
+  const rline = box.querySelector('.rline');
+  const theadTr = box.querySelector('thead tr');
+  const rlineH = rline ? rline.getBoundingClientRect().height + 6 : 34;
+  const theadRaw = theadTr ? theadTr.getBoundingClientRect().height : 36;
+  const theadH = theadRaw + 2;
+  const pagerH = pager.getBoundingClientRect().height + 10;
+  const availTblH = vh - (tabsH + rlineH + pagerH + 22);   // 整张表（含表头）可用高度，预留22px安全余量
+  const availBodyH = availTblH - theadH;
+  const trs = Array.from(box.querySelectorAll('tbody tr'));
+  const hs = trs.map(tr => tr.getBoundingClientRect().height);
+  const avgH = hs.length ? (hs.reduce((a, b) => a + b, 0) / hs.length) : 35;
+  const b = qBounds();
+  let needMore = _fitPass < 4;
+  if(needMore && trs.length){
+    const sumNow = hs.reduce((a, c) => a + c, 0);
+    // 累积真实行高求当前可视预算恰好容纳的行数（兼容1行/2行标题混排）
+    let cum = 0, fitInView = 0;
+    for(let k = 0; k < hs.length; k++){ cum += hs[k]; if(cum <= availBodyH){ fitInView = k + 1; } else break; }
+    const onMore = ((__qPage + 1) * __qPsCur) < __qRes.length;
+    let nextPs = __qPsCur;
+    if(sumNow > availBodyH + 2){
+      nextPs = Math.max(b.min, fitInView || b.min);
+    }else if(onMore && __qPsCur < b.max && sumNow < availBodyH * 0.86){
+      const growN = Math.min(b.max, Math.max(__qPsCur, Math.floor(__qPsCur * (availBodyH / Math.max(1, sumNow)) * 0.95)));
+      if(growN > __qPsCur) nextPs = growN;
+    }
+    if(nextPs !== __qPsCur){
+      __qPsCur = nextPs;
+      const pages = Math.max(1, Math.ceil(__qRes.length / nextPs));
+      if(__qPage >= pages) __qPage = pages - 1;
+      renderQRes(_fitPass + 1);
+      return;
+    }
+  }
+  const sumH = hs.reduce((a, c) => a + c, 0);
+  const fullTblH = theadRaw + sumH;
+  wrap.style.maxHeight = (fullTblH <= availTblH + 2) ? (Math.ceil(fullTblH) + 3) + 'px' : (Math.max(120, Math.round(availTblH)) + 'px');
+  void wrap.offsetHeight;
+  window.__qLastFit = { ps: __qPsCur, rendered: trs.length,
+    pages: Math.ceil(__qRes.length / (__qPsCur || 1)), availBodyH: Math.round(availBodyH),
+    sumH: Math.round(sumH), fullTblH: Math.round(fullTblH),
+    innerScroll: wrap.scrollHeight > wrap.clientHeight + 2, mode, vh, fitPass: _fitPass };
+}
+function renderQRes(_fitPass){
+  _fitPass = _fitPass || 0;
   const box = $('#qRes');
   const { okw, vkw, tkw } = qFieldKws();
   const total = __qRes.length;
   if(!total){ box.innerHTML = '<div class="empty">无命中记录，试试放宽条件或减少关键词</div>'; return; }
-  const pages = Math.ceil(total / Q_PAGE);
+  const psMode = qPsMode();
+  const vpKey = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0);
+  let doFit = false;
+  let ps;
+  if(psMode === 'auto'){
+    doFit = (_fitPass === 0) && ((__qAutoKey !== vpKey) || !__qPsCur);
+    if(doFit) __qAutoKey = vpKey;
+    ps = __qPsCur || qGuessPs();
+  }else{
+    ps = parseInt(psMode, 10) || Q_PAGE;
+  }
+  let pages = Math.max(1, Math.ceil(total / ps));
   if(__qPage >= pages) __qPage = pages - 1;
-  const slice = __qRes.slice(__qPage * Q_PAGE, (__qPage + 1) * Q_PAGE);
+  if(__qPage < 0) __qPage = 0;
+  __qPsCur = ps;
+  const slice = __qRes.slice(__qPage * ps, (__qPage + 1) * ps);
   const from = $('#qFrom').value || '最早', to = $('#qTo').value || '今天';
   const rows = slice.map(x => {
     const title = hlText(x.p, tkw, 'hl');
@@ -2205,10 +2391,8 @@ function renderQRes(){
     <div class="tblwrap box"><table class="tb"><colgroup><col style="width:96px"><col><col style="width:210px"><col style="width:130px"><col style="width:100px"></colgroup>
     <thead><tr><th class="sortable" data-sk="d">日期<span class="sarr">${__qSort.k==='d'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th>项目名称</th><th class="sortable" data-sk="os">招采单位<span class="sarr">${__qSort.k==='os'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th class="sortable" data-sk="vn">中标厂商<span class="sarr">${__qSort.k==='vn'?(__qSort.dir>0?'▲':'▼'):''}</span></th><th class="sortable" data-sk="amt">金额(万)<span class="sarr">${__qSort.k==='amt'?(__qSort.dir>0?'▲':'▼'):''}</span></th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <div class="qpages"><button id="qPrev" ${__qPage<=0?'disabled':''}>‹ 上一页</button><span class="pi">${__qPage+1} / ${pages}</span><button id="qNext" ${__qPage>=pages-1?'disabled':''}>下一页 ›</button></div>`;
-  const pv = $('#qPrev'), nx = $('#qNext');
-  if(pv) pv.onclick = () => runQuery(__qPage - 1);
-  if(nx) nx.onclick = () => runQuery(__qPage + 1);
+    ${qPagerHtml(pages)}`;
+  bindQPager(pages);
   box.querySelectorAll('.vlink').forEach(a => a.addEventListener('click', () => openDrawer(a.dataset.vn)));
   // 11-17 修：结果区每次重渲染，宿主版的导出按钮须在此恢复显示（bindCsv 的首扫会被 innerHTML 重建冲掉）
   if(window.DaimonWidget){ const qb = $('#qXls'); if(qb) qb.style.display = ''; }
@@ -2224,6 +2408,7 @@ function renderQRes(){
     runQuery(0);
   });
   fitTables();
+  qAutoFitAdjust(_fitPass, doFit);
 }
 function showSugg(which){
   const recKey = which === 'org' ? QREC_ORG : QREC_VEN;
@@ -2535,7 +2720,14 @@ function fitTables(){
   });
 }
 let __fitT = null;
-window.addEventListener('resize', () => { clearTimeout(__fitT); __fitT = setTimeout(fitTables, 150); });
+window.addEventListener('resize', () => {
+  clearTimeout(__fitT);
+  __fitT = setTimeout(() => {
+    fitTables();
+    const qb = document.getElementById('qRes');
+    if(qb && qb.querySelector('tbody tr')) renderQRes(0);
+  }, 220);
+});
 
 /* ================= 入口 ================= */
 // 宿主检测：iframe 内（侧栏小组件）顶部 80px 为系统悬浮/拖拽层，整页下移避让，

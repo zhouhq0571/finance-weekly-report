@@ -413,7 +413,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="3db65001ae4eb00e9e1b0062cbada0e7aad1729c11fc641d751add5f2aeb9798" data-fp="fd9ffb488f0872accc5ab02bd7cc7e727581ad3847725e326c924bd4cd9a586e">
+<body data-payload-sha="3db65001ae4eb00e9e1b0062cbada0e7aad1729c11fc641d751add5f2aeb9798" data-fp="9600220f9e244e25cd2f5d992a5949da8f26769221d281c3021462751ebc46ed">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -505,6 +505,31 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
         </table></div>
       </div>
     </section>
+
+    <!-- 会员活跃统计（仅本地侧栏版注入 window.__VB_ACT__ 时显示；外网加密页恒隐藏） -->
+    <details class="card" id="actCard" open style="display:none">
+      <summary style="cursor:pointer;padding:10px 14px;font-size:14px;font-weight:600;color:#1B3A5F">会员活跃统计（外网加密页）</summary>
+      <div id="actBody" style="padding:0 14px 12px"></div>
+    </details>
+<script>
+(function(){
+  try{
+    const A = window.__VB_ACT__;
+    if(!A || !A.rows) return;
+    const card = document.getElementById('actCard');
+    card.style.display = '';
+    const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    let h = `<div style="font-size:13px;color:#374151;margin:2px 0 8px">日活 <b>${A.dau}</b> 人 · 周活(近7天) <b>${A.wau}</b> 人 · 月活(近30天) <b>${A.mau}</b> 人 ｜ 授权 ${A.membersTotal} 人 ｜ 更新 ${esc(A.asOf)}</div>`;
+    h += `<div class="tblwrap" style="max-height:none"><table class="tb" style="table-layout:fixed"><colgroup><col style="width:13%"><col style="width:12%"><col style="width:14%"><col style="width:14%"><col style="width:47%"></colgroup><thead><tr><th>会员</th><th>今日(次)</th><th>近7天(天)</th><th>近30天(天)</th><th>最近3次登录</th></tr></thead><tbody>`;
+    for(const r of A.rows){
+      const l3 = (r.last3||[]).map(esc).join('　');
+      h += `<tr><td style="font-weight:500">${esc(r.name)}</td><td style="text-align:center">${r.todayCnt>0?'<b>'+r.todayCnt+'</b>':'0'}</td><td style="text-align:center">${r.weekDays}</td><td style="text-align:center">${r.monthDays}</td><td style="font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center">${l3}</td></tr>`;
+    }
+    h += `</tbody></table></div><div style="font-size:11.5px;color:#6b7280;margin-top:6px">${esc(A.note)}</div>`;
+    document.getElementById('actBody').innerHTML = h;
+  }catch(e){}
+})();
+</script>
 
     <!-- 厂商明细 -->
     <section class="pane" id="pDet">
@@ -653,6 +678,22 @@ const SEAL_URI = /*__SEAL__*/'data:image/gif;base64,R0lGODdhhACEAOMAAP8AAP////8f
 const TOPSEAL_URI = /*__TOPSEAL__*/'seal-top.png';   // 11-19 封面签章：11-20 起外网版注入 'seal-top.png' 外链（独立静态文件并行加载不阻塞首屏）；空则封面不显示，组件版静默跳过
 const GATE_NAME_KEY = 'vb_gate_user_v1';   // 上次登录成功的姓名（本机记忆，预填用）
 const GATE_ALIAS = (typeof GATE !== 'undefined' && GATE) ? (GATE.aliases || {}) : {};
+const VB_TRACK_MAP = {};
+let __gUser = '';   // 12-30 登录统计：本次解锁的规范姓名
+async function __vbTrack(u){
+  try{
+    const base = (VB_TRACK_MAP && VB_TRACK_MAP[u]) || '';
+    if(!base || window.__vbTracked) return;
+    window.__vbTracked = 1;
+    const t = Date.now();
+    const r = await fetch(base, {cache:'no-store'});
+    const j = r.ok ? await r.json() : null;
+    const arr = (j && j.data && Array.isArray(j.data.t)) ? j.data.t.slice(-199) : [];
+    if(arr.length && t - arr[arr.length-1] < 60000) return;
+    arr.push(t);
+    fetch(base, {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:'vb-act', data:{t:arr}})}).catch(()=>{});
+  }catch(e){}
+}
 
 /* ================= 工具 ================= */
 const $ = s => document.querySelector(s);
@@ -839,6 +880,7 @@ async function tryUnlockLoad(dek){
     gateHide();
     boot({ov});
     ensureDet();
+    __vbTrack(__gUser);
     __gBusy = false;
   }catch(e){
     __gBusy = false;
@@ -867,6 +909,7 @@ async function tryUnlock(name, pwd){
       try{ __gDek = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64d(w.iv)}, kek, b64d(w.ct)); break; }catch(e){}
     }
     if(!__gDek) throw new Error('bad credential');
+    __gUser = realName;
     try{ localStorage.setItem(GATE_NAME_KEY, name); }catch(e){}   // 记住本次登录成功姓名
     // 免密会话记忆（11-15）：解锁成功即在本机留 30 分钟会话，期间免密直进
     try{
@@ -899,6 +942,7 @@ async function tryUnlock(name, pwd){
     gateHide();
     boot({ov});
     ensureDet();                         // 明细后台静默补
+    __vbTrack(__gUser);
   }catch(e2){
     __gBusy = false;
     prog.style.display = 'none';

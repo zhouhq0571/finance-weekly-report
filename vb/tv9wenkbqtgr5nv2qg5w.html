@@ -289,6 +289,12 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 .qjump input{width:58px;border:1px solid var(--line);border-radius:7px;padding:4px 5px;font-size:12px;text-align:center;color:var(--ink)}
 .qps{border:1px solid var(--line);border-radius:7px;padding:4px 5px;font-size:12px;background:#fff;color:var(--ink2);cursor:pointer}
 .qfitinfo{font-size:11px;color:var(--ink3);margin-left:2px}
+.qpages.sm{margin-top:4px;gap:4px}
+.qpages.sm button{padding:3px 8px;font-size:11.5px}
+.qpages.sm button.pn{min-width:25px;padding:3px 5px}
+#dFoot{white-space:normal;padding:6px 14px}
+#dFoot .dline{font-size:11.5px;color:var(--ink3)}
+#detMore{padding-top:2px}
 /* 项目检索窄屏横滚模式：默认 col2 被压成160px致标题折6行，放宽标题列使单行2行内收束 */
 #qRes .tblwrap.sq table.tb{min-width:840px}
 #qRes .tblwrap.sq .tb col:nth-child(2){width:380px}
@@ -436,7 +442,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="d806909079317b95239ea2cb203ad108a35d4e3a115373e2fdaf549b06a8e547" data-fp="219d0b0e9d644c1948f290677111be9cd957b197e1ae5e5a702aebf3c410715a">
+<body data-payload-sha="d806909079317b95239ea2cb203ad108a35d4e3a115373e2fdaf549b06a8e547" data-fp="01f97be0ae4d801f8661a5b51fb7ee305681b2e8afacf829736c43e53d408806">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1733,87 +1739,139 @@ function detFiltered(){
   vs.sort((a,b) => detState.s === 'c' ? (b.c-a.c) || (b.a-a.a) : (b.a-a.a) || (b.c-a.c));
   return vs;
 }
-/* 明细双形态：无过滤=分栏墙（每栏25家，栏自然高显示齐全）；有搜索/分组过滤=表格（独立滚动区+固定表头+分块加载） */
+/* 明细双形态：无过滤=分栏墙（周老师钦定25家/栏，保留不动）；有搜索/分组过滤=分页表（7页码窗+跳至+自适应行高免表内滚屏） */
+let __dFitPs = 0, __dFitKey = '', __dLastFitInfo = null;
+function dWinNums(pages, cur1, attr){
+  const winN = 7;
+  let st = Math.max(1, Math.min(cur1 - 3, pages - winN + 1));
+  let en = Math.min(pages, st + winN - 1);
+  st = Math.max(1, en - winN + 1);
+  let out = '';
+  if(st > 1){ out += `<button class="pn" ${attr}="1">1</button>`; if(st > 2) out += '<span class="qell">…</span>'; }
+  for(let p = st; p <= en; p++) out += `<button class="pn${p===cur1?' on':''}" ${attr}="${p}"${p===cur1?' disabled':''}>${p}</button>`;
+  if(en < pages){ if(en < pages - 1) out += '<span class="qell">…</span>'; out += `<button class="pn" ${attr}="${pages}">${pages}</button>`; }
+  return out;
+}
+function dBindNums(rootSel, attr, cb){
+  document.querySelectorAll(rootSel + ' button.pn[' + attr + ']').forEach(b => {
+    b.onclick = () => cb(parseInt(b.getAttribute(attr), 10));
+  });
+}
 function renderDet(reset){
-  if(!DET){ showDetLoading(); return; }   // 11-16：det 未到，先占位（后台 ensureDet 就绪后自动 bindDet 渲染）
+  if(!DET){ showDetLoading(); return; }
   const filtered = !!(detState.q || detState.g);
   const vs = detFiltered();
   const wall = $('#detWall'), tbl = $('#tbDet'), wrap = $('#detWrap');
   if(!filtered){
     tbl.style.display = 'none';
     wrap.classList.remove('box');
-    $('#detMore').style.display = 'none';
+    wrap.style.maxHeight = '';
+    const dm0 = $('#detMore'); dm0.style.display = 'none'; dm0.innerHTML = '';
     wall.style.display = '';
     wall.innerHTML = detWallHtml(vs);
     return;
   }
+  if(reset === false) return;   // 原 IntersectionObserver 触底加载在分页模式下禁用
+  if(reset === true) detState.dPage = 0;
+  detState.dPage = detState.dPage || 0;
   wall.style.display = 'none';
   wall.innerHTML = '';
   tbl.style.display = '';
-  wrap.classList.add('box'); // 表格模式：容器自带垂直/水平滚动条，表头钉在容器顶
-  $('#detMore').style.display = '';
-  // 表头/列宽：分组过滤时冗余"每期走势"列；手机端（<1000px）整列不渲染（11-07 周老师实证修正：
-  // 部分手机视口 CSS 宽 >900 导致纯 CSS 隐藏失效，改为 JS 视口判定 + CSS 双保险）
+  wrap.classList.add('box');
+  wrap.style.maxHeight = 'none';
+  const dm = $('#detMore'); dm.style.display = 'block'; dm.style.textAlign = '';
   const withSpark = !!detState.g && window.innerWidth >= 1000;
   $('#detCols').innerHTML = withSpark
-    ? '<col style="width:44px"><col style="width:30%"><col style="width:80px"><col style="width:28%"><col style="width:58px"><col style="width:112px">'
+    ? '<col style="width:44px"><col style="width:30%"><col style="width:80px"><col style="width:28%"><col style="width:58px"><col style="width:118px">'
     : '<col style="width:44px"><col><col style="width:84px"><col style="width:62px"><col style="width:118px">';
   $('#detHead').innerHTML = withSpark
     ? `<th>#</th><th>厂商</th><th>分组</th><th class="thwrap cspk">${trendHeadDet(detState.s)}</th><th>次数</th><th>金额</th>`
     : '<th>#</th><th>厂商</th><th>分组</th><th>次数</th><th>金额</th>';
   const tb = $('#tbDet tbody');
-  if(reset){ detState.shown = 0; tb.innerHTML = ''; }
   if(!vs.length){
-    if(reset) tb.innerHTML = `<tr><td colspan="${withSpark?6:5}"><div class="empty">无匹配厂商</div></td></tr>`;
-    $('#detMore').textContent = '';
+    tb.innerHTML = `<tr><td colspan="${withSpark?6:5}"><div class="empty">无匹配厂商</div></td></tr>`;
+    dm.innerHTML = '';
     return;
   }
-  let ordered = vs;
-  if(reset){
-    const { pinned, rest } = splitPinned(vs);
-    ordered = [...pinned, ...rest];   // 置顶段在首块先渲染，之后块顺序连续
-    detState._ordered = ordered;
-  } else {
-    ordered = detState._ordered || vs;
-  }
-  const slice = ordered.slice(detState.shown, detState.shown + CHUNK);
-  let html = '';
-  if(reset){
-    const { pinned } = splitPinned(vs);
-    const rankOf = v => ordered.indexOf(v) + 1;
-    html += pinned.map(v => {
-      const i = rankOf(v) - 1;
-      return `
-    <tr class="clickable pin-row" data-n="${esc(v.n)}">
-      <td><span class="rk ${i<3?'r'+(i+1):''}">${i+1}</span></td>
-      <td><div class="vc"><span class="vname">${esc(v.n)}</span><span class="vfull">${esc(v.full && v.full!=='-' ? v.full : '')}</span>${pinIcon(v.n)}</div></td>
-      <td>${tagHtml(v.g)}</td>
-      ${withSpark ? `<td class="cspk">${trendSpark(v, detState.s)}</td>` : ''}
-      <td class="cnt-n">${v.c}</td>
-      <td class="amt">${fmtWan2(v.a)}<small> 万</small></td>
-    </tr>`;
+  const vpKey = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0);
+  if(__dFitKey !== vpKey || !__dFitPs){ __dFitKey = vpKey; __dFitPs = 15; detState.dPage = 0; }
+  const renderPage = (fitPass) => {
+    const ps = __dFitPs || 15;
+    const pages = Math.max(1, Math.ceil(vs.length / ps));
+    if(detState.dPage >= pages) detState.dPage = pages - 1;
+    if(detState.dPage < 0) detState.dPage = 0;
+    const start = detState.dPage * ps;
+    const slice = vs.slice(start, start + ps);
+    tb.innerHTML = slice.map((v, i) => {
+      const gIdx = start + i;
+      return `<tr class="clickable ${isP(v.n) ? 'pin-row' : ''}" data-n="${esc(v.n)}">
+        <td><span class="rk ${gIdx<3?'r'+(gIdx+1):''}">${gIdx+1}</span></td>
+        <td><div class="vc"><span class="vname">${esc(v.n)}</span><span class="vfull">${esc(v.full && v.full!=='-' ? v.full : '')}</span>${pinIcon(v.n)}</div></td>
+        <td>${tagHtml(v.g)}</td>
+        ${withSpark ? `<td class="cspk">${trendSpark(v, detState.s)}</td>` : ''}
+        <td class="cnt-n">${v.c}</td>
+        <td class="amt">${fmtWan2(v.a)}<small> 万</small></td>
+      </tr>`;
     }).join('');
-    if(pinned.length){
-      const span = withSpark ? 6 : 5;
-      html += `<tr class="pin-sep"><td colspan="${span}">📌 置顶厂商 ${pinned.length} 家</td></tr>`;
+    fitTables();
+    const trs = Array.from(tb.querySelectorAll('tr'));
+    const hs = trs.map(tr => tr.getBoundingClientRect().height);
+    const tabs = document.querySelector('.tabs');
+    const reserveTop = (tabs && getComputedStyle(tabs).position === 'sticky') ? (tabs.offsetHeight + 6) : 12;
+    const theadEl = tbl.querySelector('thead tr');
+    const theadH = theadEl ? theadEl.getBoundingClientRect().height + 2 : 36;
+    const vh = window.innerHeight || 800;
+    // 预留顶部筛选栏可视空间：先量 #detWrap 相对视口顶部（若已对齐到标签下，预留=reserveTop）
+    const headChromeH = reserveTop + theadH;
+    dm.innerHTML = `<div class="qpages sm">
+      <button id="dfPrev" ${detState.dPage<=0?'disabled':''}>‹ 上一页</button>
+      ${dWinNums(pages, detState.dPage+1, 'data-fpg')}
+      <button id="dfNext" ${detState.dPage>=pages-1?'disabled':''}>下一页 ›</button>
+      <span class="qjump">跳至<input id="dfJumpIn" type="number" min="1" max="${pages}" inputmode="numeric" placeholder="${detState.dPage+1}">页<button id="dfJumpGo">确定</button></span>
+      <span class="pi">自适应 ${ps} 家/页 · 共 ${pages} 页（筛选后 ${vs.length} 家）</span>
+    </div>`;
+    const pagerH = dm.getBoundingClientRect().height + 12;
+    const availBodyH = vh - headChromeH - pagerH - 22;
+    if(fitPass < 4 && trs.length){
+      let cum = 0, fitIn = 0;
+      for(let k = 0; k < hs.length; k++){ cum += hs[k]; if(cum <= availBodyH){ fitIn = k+1; } else break; }
+      const sumNow = hs.reduce((a, b) => a + b, 0);
+      const onMore = (start + slice.length) < vs.length;
+      let nextPs = ps;
+      if(sumNow > availBodyH + 2) nextPs = Math.max(4, fitIn || 4);
+      else if(onMore && ps < 50 && sumNow < availBodyH * 0.85){
+        nextPs = Math.min(50, Math.max(ps, Math.floor(ps * (availBodyH / Math.max(1, sumNow)) * 0.95)));
+      }
+      if(nextPs !== ps){ __dFitPs = nextPs; renderPage(fitPass + 1); return; }
     }
-  }
-  html += slice.map((v,i) => {
-    const gIdx = detState.shown + i;
-    return `
-    <tr class="clickable ${isP(v.n) ? 'pin-row' : ''}" data-n="${esc(v.n)}">
-      <td><span class="rk ${gIdx<3?'r'+(gIdx+1):''}">${gIdx+1}</span></td>
-      <td><div class="vc"><span class="vname">${esc(v.n)}</span><span class="vfull">${esc(v.full && v.full!=='-' ? v.full : '')}</span>${pinIcon(v.n)}</div></td>
-      <td>${tagHtml(v.g)}</td>
-      ${withSpark ? `<td class="cspk">${trendSpark(v, detState.s)}</td>` : ''}
-      <td class="cnt-n">${v.c}</td>
-      <td class="amt">${fmtWan2(v.a)}<small> 万</small></td>
-    </tr>`;
-  }).join('');
-  tb.insertAdjacentHTML('beforeend', html);
-  detState.shown += slice.length;
-  fitTables();
-  $('#detMore').textContent = detState.shown >= vs.length ? `共 ${vs.length} 家 · 点击行查看中标明细` : `已加载 ${detState.shown}/${vs.length} 家，下拉加载更多…`;
+    const sumH = hs.reduce((a, b) => a + b, 0);
+    wrap.style.maxHeight = Math.min(availBodyH, Math.max(80, sumH + theadH + 4)) + 'px';
+    void wrap.offsetHeight;
+    __dLastFitInfo = { ps, rendered: trs.length, pages, innerScroll: wrap.scrollHeight > wrap.clientHeight + 2 };
+    // 绑定分页交互
+    const go = (p) => {
+      const P = Math.max(1, Math.ceil(vs.length / (__dFitPs || 15)));
+      detState.dPage = Math.max(0, Math.min(P - 1, p));
+      renderPage(4);   // 已定尺寸，直接按当前ps切片不再抖动
+      qScrollDetTop();
+    };
+    const pv = document.getElementById('dfPrev'), nx = document.getElementById('dfNext');
+    if(pv) pv.onclick = () => go(detState.dPage - 1);
+    if(nx) nx.onclick = () => go(detState.dPage + 1);
+    dBindNums('#detMore', 'data-fpg', p => go(p - 1));
+    const ji = document.getElementById('dfJumpIn'), jg = document.getElementById('dfJumpGo');
+    const dj = () => { const v = parseInt(ji && ji.value, 10); if(v >= 1) go(v - 1); else if(ji){ ji.value=''; ji.focus(); } };
+    if(jg) jg.onclick = dj;
+    if(ji) ji.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); dj(); } });
+  };
+  renderPage(0);
+}
+function qScrollDetTop(){
+  const wrap = document.getElementById('detWrap');
+  if(!wrap) return;
+  const tabs = document.querySelector('.tabs');
+  const reserve = (tabs && getComputedStyle(tabs).position === 'sticky') ? (tabs.offsetHeight + 6) : 10;
+  window.scrollTo(0, Math.max(0, Math.round(wrap.getBoundingClientRect().top + window.scrollY - reserve)));
 }
 function detWallHtml(vs){
   if(!vs.length) return '<div class="empty" style="grid-column:1/-1">无匹配厂商</div>';
@@ -1963,10 +2021,13 @@ function drawerItemHtml(x, kws){
     <td class="c-a num">${x.amt ? fmtWan2(x.amt) : '<span class="nd">未披露</span>'}</td>
   </tr>`;
 }
-function renderDrawer(items, kws){
-  let filtered = (kws && kws.length) ? items.filter(x => itemMatch(x, kws, ['p','os','of','note'])) : items;
-  if(__dIndSet.size) filtered = filtered.filter(x => __dIndSet.has(x.ind || '其他'));   // 2026-12-03 行业多选（OR）
-  const damt = dAmtFilter();   // 金额快筛：与关键词 AND；未披露条目自然排除
+let __dPage = 0, __dPsCur = 0, __dLastItems = [], __dLastKws = [], __dFitInfo = null;
+function renderDrawer(items, kws, keepPage){
+  if(!keepPage) __dPage = 0;
+  __dLastItems = items; __dLastKws = kws || [];
+  let filtered = (__dLastKws.length) ? items.filter(x => itemMatch(x, __dLastKws, ['p','os','of','note'])) : items;
+  if(__dIndSet.size) filtered = filtered.filter(x => __dIndSet.has(x.ind || '其他'));
+  const damt = dAmtFilter();
   if(damt != null) filtered = filtered.filter(x => (typeof x.amt === 'number' && x.amt > 0)
     && (damt.dir === 'above' ? x.amt >= damt.v : x.amt <= damt.v));
   const list = dSortList(filtered);
@@ -1975,30 +2036,86 @@ function renderDrawer(items, kws){
   const arrA = __dSort.k === 'amt' ? (__dSort.dir > 0 ? '▲' : '▼') : '';
   const sumA = filtered.reduce((s, x) => s + (x.amt || 0), 0);
   const ndN = filtered.filter(x => !(x.amt > 0)).length;
-  body.innerHTML = list.length
-    ? `<table class="dtab"><thead><tr>
-        <th class="sortable" data-dsk="d">日期<span class="sarr">${arrD}</span></th>
-        <th>项目</th>
-        <th class="sortable c-a" data-dsk="amt">金额(万)<span class="sarr">${arrA}</span></th>
-      </tr></thead><tbody>${list.map(x => drawerItemHtml(x, kws)).join('')}</tbody>
-      </table>`
-    : ((kws && kws.length) ? '<div class="empty">无命中条目，试试减少关键词</div>' : '<div class="empty">该厂商暂无明细记录</div>');
-  const dfoot = $('#dFoot');
-  if(dfoot) dfoot.innerHTML = `共 ${filtered.length} 条 · 合计（已披露）<b>${fmtWan(sumA)}</b>${ndN ? ` · 未披露 ${ndN} 条` : ''}`;
-  $$('#dBody th.sortable').forEach(th => th.onclick = () => {
-    const k = th.dataset.dsk;
-    if(__dSort.k === k){
-      __dSort.dir = __dSort.dir > 0 ? -1 : +1;
-      if(k !== 'd' && __dSort.dir === (k === 'amt' ? -1 : +1)) __dSort = { k: 'd', dir: -1 };
-    }else{
-      __dSort = { k, dir: (k === 'amt' ? -1 : +1) };
+
+  const drawSlice = (fitPass) => {
+    const bodyH = body.clientHeight || 600;
+    if(!__dPsCur){
+      const est = Math.floor((bodyH - 60) / 68);
+      __dPsCur = Math.max(3, Math.min(50, est || 8));
     }
-    renderDrawer(__dqState.items, splitKw($('#dQ').value));
-  });
+    const total = list.length;
+    const pages = Math.max(1, Math.ceil(total / __dPsCur));
+    if(__dPage >= pages) __dPage = pages - 1;
+    if(__dPage < 0) __dPage = 0;
+    const start = __dPage * __dPsCur;
+    const slice = list.slice(start, start + __dPsCur);
+    body.innerHTML = total
+      ? `<table class="dtab"><thead><tr>
+          <th class="sortable" data-dsk="d">日期<span class="sarr">${arrD}</span></th>
+          <th>项目</th>
+          <th class="sortable c-a" data-dsk="amt">金额(万)<span class="sarr">${arrA}</span></th>
+        </tr></thead><tbody>${slice.map(x => drawerItemHtml(x, __dLastKws)).join('')}</tbody></table>`
+      : ((__dLastKws.length || __dIndSet.size || damt != null) ? '<div class="empty">无命中条目，试试减少关键词或放宽筛选</div>' : '<div class="empty">该厂商暂无明细记录</div>');
+    $$('#dBody th.sortable').forEach(th => th.onclick = () => {
+      const k = th.dataset.dsk;
+      if(__dSort.k === k){
+        __dSort.dir = __dSort.dir > 0 ? -1 : +1;
+        if(k !== 'd' && __dSort.dir === (k === 'amt' ? -1 : +1)) __dSort = { k: 'd', dir: -1 };
+      }else{
+        __dSort = { k, dir: (k === 'amt' ? -1 : +1) };
+      }
+      __dPsCur = 0;
+      renderDrawer(__dqState.items, splitKw($('#dQ').value));
+    });
+    const theadTr = body.querySelector('.dtab thead tr');
+    const theadH = (theadTr ? theadTr.getBoundingClientRect().height : 34) + 10;   // 含.dtab上边距8px
+    const availRowsH = bodyH - theadH - 8;
+    const trs = Array.from(body.querySelectorAll('tbody tr'));
+    const hs = trs.map(tr => tr.getBoundingClientRect().height);
+    if(fitPass < 4 && trs.length){
+      let cum = 0, fitIn = 0;
+      for(let k = 0; k < hs.length; k++){ cum += hs[k]; if(cum <= availRowsH){ fitIn = k + 1; } else break; }
+      const sumNow = hs.reduce((a, b) => a + b, 0);
+      const onMore = (start + slice.length) < total;
+      let nextPs = __dPsCur;
+      if(sumNow > availRowsH + 2) nextPs = Math.max(2, fitIn || 2);
+      else if(onMore && __dPsCur < 60 && sumNow < availRowsH * 0.88){
+        nextPs = Math.min(60, Math.max(__dPsCur, Math.floor(__dPsCur * (availRowsH / Math.max(1, sumNow)) * 0.95)));
+      }
+      if(nextPs !== __dPsCur){ __dPsCur = nextPs; drawSlice(fitPass + 1); return; }
+    }
+    body.scrollTop = 0;
+    void body.offsetHeight;
+    __dFitInfo = { ps: __dPsCur, rendered: trs.length, pages, total,
+      innerScroll: body.scrollHeight > body.clientHeight + 2, bodyH, scrollH: body.scrollHeight };
+    const dfoot = $('#dFoot');
+    if(dfoot){
+      const smPager = pages > 1 ? `<div class="qpages sm">
+        <button id="dpPrev" ${__dPage<=0?'disabled':''}>‹</button>
+        ${dWinNums(pages, __dPage+1, 'data-dpg')}
+        <button id="dpNext" ${__dPage>=pages-1?'disabled':''}>›</button>
+        <span class="qjump">跳<input id="dpJumpIn" type="number" min="1" max="${pages}" inputmode="numeric" placeholder="${__dPage+1}" style="width:44px">页<button id="dpJumpGo">确定</button></span>
+      </div>` : '';
+      dfoot.innerHTML = `<div class="dline">共 <b>${filtered.length}</b> 条（本页 ${slice.length} 条 · 自适应 ${__dPsCur} 条/页）· 合计已披露 <b>${fmtWan(sumA)}</b>${ndN ? ` · 未披露 ${ndN} 条` : ''}</div>${smPager}`;
+      const goD = (p) => {
+        const P = Math.max(1, Math.ceil(total / (__dPsCur || 1)));
+        __dPage = Math.max(0, Math.min(P - 1, p));
+        drawSlice(4);   // 保持已测好的ps直接翻页
+      };
+      const pv = document.getElementById('dpPrev'), nx = document.getElementById('dpNext');
+      if(pv) pv.onclick = () => goD(__dPage - 1);
+      if(nx) nx.onclick = () => goD(__dPage + 1);
+      dBindNums('#dFoot', 'data-dpg', p => goD(p - 1));
+      const ji = document.getElementById('dpJumpIn'), jg = document.getElementById('dpJumpGo');
+      const dj = () => { const v = parseInt(ji && ji.value, 10); if(v >= 1) goD(v - 1); else if(ji){ ji.value=''; ji.focus(); } };
+      if(jg) jg.onclick = dj;
+      if(ji) ji.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); dj(); } });
+    }
+  };
+  drawSlice(0);
   dAmtRefreshCue();
-  const cnt = $('#dQCnt'); if(cnt) cnt.textContent = (kws && kws.length) ? `命中 ${filtered.length}/${items.length} 条` : '';
-  const clr = $('#dQClr'); if(clr) clr.style.display = (kws && kws.length) ? '' : 'none';
-  body.scrollTop = 0;
+  const cnt = $('#dQCnt'); if(cnt) cnt.textContent = (__dLastKws.length || __dIndSet.size || damt != null) ? `命中 ${filtered.length}/${items.length} 条` : '';
+  const clr = $('#dQClr'); if(clr) clr.style.display = (__dLastKws.length) ? '' : 'none';
   return list.length;
 }
 function bindDrawerQ(){
@@ -2725,7 +2842,13 @@ window.addEventListener('resize', () => {
   __fitT = setTimeout(() => {
     fitTables();
     const qb = document.getElementById('qRes');
-    if(qb && qb.querySelector('tbody tr')) renderQRes(0);
+    if(qb && qb.querySelector('tbody tr') && document.getElementById('pQ').classList.contains('on')) renderQRes(0);
+    if(document.querySelector('#drawer.show') && __dqState && __dqState.items){
+      __dPsCur = 0; renderDrawer(__dqState.items, splitKw(($('#dQ')||{}).value || ''), true);
+    }
+    if((detState.q || detState.g) && document.getElementById('pDet') && document.getElementById('pDet').classList.contains('on')){
+      __dFitKey = ''; renderDet('page');
+    }
   }, 220);
 });
 

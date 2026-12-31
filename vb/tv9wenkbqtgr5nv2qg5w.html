@@ -442,7 +442,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="ae66b30168ef80c4c3afbb3dc133393b838b6fe142d90519d93c5a8016137496" data-fp="c94d0d2f68029be149daece4ad0347d6d6334b1409d893d50b6bd00086c26698">
+<body data-payload-sha="ae66b30168ef80c4c3afbb3dc133393b838b6fe142d90519d93c5a8016137496" data-fp="dc41d246cc18c605c6a258a7984dcc5e1b40683d39a2f9977bc5a8ea04dafb7a">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -2030,6 +2030,10 @@ function drawerItemHtml(x, kws){
   </tr>`;
 }
 let __dPage = 0, __dPsCur = 0, __dLastItems = [], __dLastKws = [], __dFitInfo = null;
+function dPsMode(){
+  try{ const v = localStorage.getItem('vb_d_ps_mode'); if(v) return v; }catch(e){}
+  return '50';   // 2026-12-31 周老师钦定：默认50条/页支持表内垂直滚动，21条小厂商天然一页全出不切页
+}
 function renderDrawer(items, kws, keepPage){
   if(!keepPage) __dPage = 0;
   __dLastItems = items; __dLastKws = kws || [];
@@ -2044,19 +2048,21 @@ function renderDrawer(items, kws, keepPage){
   const arrA = __dSort.k === 'amt' ? (__dSort.dir > 0 ? '▲' : '▼') : '';
   const sumA = filtered.reduce((s, x) => s + (x.amt || 0), 0);
   const ndN = filtered.filter(x => !(x.amt > 0)).length;
+  const mode = dPsMode();
 
   const drawSlice = (fitPass) => {
     const bodyH = body.clientHeight || 600;
-    if(!__dPsCur){
-      const est = Math.floor((bodyH - 60) / 68);
-      __dPsCur = Math.max(3, Math.min(50, est || 8));
-    }
     const total = list.length;
-    const pages = Math.max(1, Math.ceil(total / __dPsCur));
+    // 有效每页条数：auto 走实测自适应；all=全部列出滚动看；数字档固定条数（表体内部纵向滚，页码固定在底部外框）
+    let ps = mode === 'auto'
+      ? (__dPsCur || Math.max(3, Math.min(50, Math.floor((bodyH - 60) / 68) || 8)))
+      : (mode === 'all' ? Math.max(1, total) : (parseInt(mode, 10) || 50));
+    __dPsCur = ps;
+    const pages = Math.max(1, Math.ceil(total / ps));
     if(__dPage >= pages) __dPage = pages - 1;
     if(__dPage < 0) __dPage = 0;
-    const start = __dPage * __dPsCur;
-    const slice = list.slice(start, start + __dPsCur);
+    const start = __dPage * ps;
+    const slice = list.slice(start, start + ps);
     body.innerHTML = total
       ? `<table class="dtab"><thead><tr>
           <th class="sortable" data-dsk="d">日期<span class="sarr">${arrD}</span></th>
@@ -2072,43 +2078,48 @@ function renderDrawer(items, kws, keepPage){
       }else{
         __dSort = { k, dir: (k === 'amt' ? -1 : +1) };
       }
-      __dPsCur = 0;
       renderDrawer(__dqState.items, splitKw($('#dQ').value));
     });
     const theadTr = body.querySelector('.dtab thead tr');
-    const theadH = (theadTr ? theadTr.getBoundingClientRect().height : 34) + 10;   // 含.dtab上边距8px
+    const theadH = (theadTr ? theadTr.getBoundingClientRect().height : 34) + 10;
     const availRowsH = bodyH - theadH - 8;
     const trs = Array.from(body.querySelectorAll('tbody tr'));
     const hs = trs.map(tr => tr.getBoundingClientRect().height);
-    if(fitPass < 4 && trs.length){
+    if(mode === 'auto' && fitPass < 4 && trs.length){
       let cum = 0, fitIn = 0;
       for(let k = 0; k < hs.length; k++){ cum += hs[k]; if(cum <= availRowsH){ fitIn = k + 1; } else break; }
       const sumNow = hs.reduce((a, b) => a + b, 0);
       const onMore = (start + slice.length) < total;
-      let nextPs = __dPsCur;
+      let nextPs = ps;
       if(sumNow > availRowsH + 2) nextPs = Math.max(2, fitIn || 2);
-      else if(onMore && __dPsCur < 60 && sumNow < availRowsH * 0.88){
-        nextPs = Math.min(60, Math.max(__dPsCur, Math.floor(__dPsCur * (availRowsH / Math.max(1, sumNow)) * 0.95)));
+      else if(onMore && ps < 60 && sumNow < availRowsH * 0.88){
+        nextPs = Math.min(60, Math.max(ps, Math.floor(ps * (availRowsH / Math.max(1, sumNow)) * 0.95)));
       }
-      if(nextPs !== __dPsCur){ __dPsCur = nextPs; drawSlice(fitPass + 1); return; }
+      if(nextPs !== ps){ __dPsCur = nextPs; drawSlice(fitPass + 1); return; }
     }
     body.scrollTop = 0;
     void body.offsetHeight;
-    __dFitInfo = { ps: __dPsCur, rendered: trs.length, pages, total,
-      innerScroll: body.scrollHeight > body.clientHeight + 2, bodyH, scrollH: body.scrollHeight };
+    const canScroll = body.scrollHeight > body.clientHeight + 2;
+    __dFitInfo = { ps: __dPsCur, mode, rendered: trs.length, pages, total,
+      innerScroll: canScroll, scrollable: canScroll, bodyH, scrollH: body.scrollHeight };
     const dfoot = $('#dFoot');
     if(dfoot){
-      const smPager = pages > 1 ? `<div class="qpages sm">
+      const pOpts = [['20','20条/页'],['50','50条/页'],['100','100条/页'],['200','200条/页'],['all','全部（滚动看）'],['auto','自适应一屏']]
+        .map(([v, t]) => `<option value="${v}"${mode === v ? ' selected' : ''}>${t}</option>`).join('');
+      const navBtns = pages > 1 ? `
         <button id="dpPrev" ${__dPage<=0?'disabled':''}>‹</button>
         ${dWinNums(pages, __dPage+1, 'data-dpg')}
         <button id="dpNext" ${__dPage>=pages-1?'disabled':''}>›</button>
-        <span class="qjump">跳<input id="dpJumpIn" type="number" min="1" max="${pages}" inputmode="numeric" placeholder="${__dPage+1}" style="width:44px">页<button id="dpJumpGo">确定</button></span>
-      </div>` : '';
-      dfoot.innerHTML = `<div class="dline">共 <b>${filtered.length}</b> 条（本页 ${slice.length} 条 · 自适应 ${__dPsCur} 条/页）· 合计已披露 <b>${fmtWan(sumA)}</b>${ndN ? ` · 未披露 ${ndN} 条` : ''}</div>${smPager}`;
+        <span class="qjump">跳<input id="dpJumpIn" type="number" min="1" max="${pages}" inputmode="numeric" placeholder="${__dPage+1}" style="width:44px">页<button id="dpJumpGo">确定</button></span>` : '';
+      const lineInfo = pages > 1
+        ? `共 <b>${filtered.length}</b> 条（本页 ${slice.length} 条 · 第 ${__dPage + 1}/${pages} 页）`
+        : `共 <b>${filtered.length}</b> 条（已全部列出，上下滑动查看）`;
+      dfoot.innerHTML = `<div class="dline">${lineInfo} · 合计已披露 <b>${fmtWan(sumA)}</b>${ndN ? ` · 未披露 ${ndN} 条` : ''}</div>
+        <div class="qpages sm" style="justify-content:flex-start"><select id="dPsSel" class="qps" title="手动设置每页显示多少条；数字档下表内可自由上下滚动">${pOpts}</select>${navBtns}</div>`;
       const goD = (p) => {
         const P = Math.max(1, Math.ceil(total / (__dPsCur || 1)));
         __dPage = Math.max(0, Math.min(P - 1, p));
-        drawSlice(4);   // 保持已测好的ps直接翻页
+        drawSlice(4);
       };
       const pv = document.getElementById('dpPrev'), nx = document.getElementById('dpNext');
       if(pv) pv.onclick = () => goD(__dPage - 1);
@@ -2118,6 +2129,12 @@ function renderDrawer(items, kws, keepPage){
       const dj = () => { const v = parseInt(ji && ji.value, 10); if(v >= 1) goD(v - 1); else if(ji){ ji.value=''; ji.focus(); } };
       if(jg) jg.onclick = dj;
       if(ji) ji.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); dj(); } });
+      const psSel = document.getElementById('dPsSel');
+      if(psSel) psSel.onchange = () => {
+        try{ localStorage.setItem('vb_d_ps_mode', psSel.value); }catch(e){}
+        __dPsCur = 0; __dPage = 0;
+        renderDrawer(__dLastItems, __dLastKws, true);
+      };
     }
   };
   drawSlice(0);
@@ -2311,7 +2328,7 @@ function runQuery(page){
 }
 function qPsMode(){
   try{ const v = localStorage.getItem('vb_q_ps_mode'); if(v) return v; }catch(e){}
-  return 'auto';
+  return '50';   // 默认50条/页：表内自由垂直滚动+分页栏外置常显；可切自适应一屏
 }
 function qBounds(){
   const w = window.innerWidth || 1024, h = window.innerHeight || 800;
@@ -2345,7 +2362,9 @@ function qPagerHtml(pages){
     nums += `<button class="pn" data-pg="${pages}">${pages}</button>`;
   }
   const mode = qPsMode();
-  const opts = [['auto','自适应行数'],['10','10条/页'],['20','20条/页'],['30','30条/页'],['50','50条/页']]
+  const baseOpts = [['20','20条/页'],['50','50条/页'],['100','100条/页'],['200','200条/页'],['auto','自适应一屏（免内滚）']];
+  if(!baseOpts.some(o => o[0] === mode)) baseOpts.push([mode, mode + '条/页']);
+  const opts = baseOpts
     .map(([v, t]) => `<option value="${v}"${mode === v ? ' selected' : ''}>${t}</option>`).join('');
   const info = (mode === 'auto') ? `<span class="qfitinfo" title="按当前设备屏幕高度自动测算，避免表内再滚屏">自适应 ${__qPsCur} 条/页</span>` : '';
   const shown = Math.min(__qPsCur, Math.max(0, __qRes.length - __qPage * __qPsCur));
@@ -2394,7 +2413,9 @@ function bindQPager(pages){
   if(sel) sel.onchange = () => {
     try{ localStorage.setItem('vb_q_ps_mode', sel.value); }catch(e){}
     if(sel.value === 'auto'){ __qPsCur = qGuessPs(); __qAutoKey = ''; }
+    else { __qPage = 0; }
     renderQRes(0);
+    qScrollResTop();
   };
 }
 function qAutoFitAdjust(_fitPass, doFit){
@@ -2404,13 +2425,21 @@ function qAutoFitAdjust(_fitPass, doFit){
   const pager = box.querySelector('.qpages');
   if(!wrap || !pager) return;
   const mode = qPsMode();
+  if(box.getClientRects().length === 0) return;   // 面板隐藏时不误测高度
   if(mode !== 'auto'){
-    wrap.style.maxHeight = 'none';   // 手动指定条数时一次全展示，取消容器内二次滚屏
+    const vhM = window.innerHeight || 800;
+    const tabsM = document.querySelector('.tabs');
+    const tabsHM = (tabsM && getComputedStyle(tabsM).position === 'sticky') ? tabsM.offsetHeight + 6 : 10;
+    const rlineM = box.querySelector('.rline');
+    const rlineHM = rlineM ? rlineM.getBoundingClientRect().height + 6 : 34;
+    const pgHM = pager.getBoundingClientRect().height + 10;
+    const availTblM = vhM - (tabsHM + rlineHM + pgHM + 28);
+    wrap.style.maxHeight = Math.max(200, Math.round(availTblM)) + 'px';   // 限高容器内自由纵滚，表头吸顶，外置分页栏始终可见
+    void wrap.offsetHeight;
     window.__qLastFit = { ps: __qPsCur, rendered: box.querySelectorAll('tbody tr').length,
-      pages: Math.ceil(__qRes.length / (__qPsCur || 1)), innerScroll: wrap.scrollHeight > wrap.clientHeight + 2, mode, vh: window.innerHeight };
+      pages: Math.ceil(__qRes.length / (__qPsCur || 1)), innerScroll: wrap.scrollHeight > wrap.clientHeight + 2, mode, vh: vhM };
     return;
   }
-  if(box.getClientRects().length === 0) return;   // 面板隐藏时不误测高度
   const vh = window.innerHeight || 800;
   const tabs = document.querySelector('.tabs');
   const tabsH = (tabs && getComputedStyle(tabs).position === 'sticky') ? tabs.offsetHeight + 6 : 10;
@@ -3007,7 +3036,8 @@ window.addEventListener('resize', () => {
     const qb = document.getElementById('qRes');
     if(qb && qb.querySelector('tbody tr') && document.getElementById('pQ').classList.contains('on')) renderQRes(0);
     if(document.querySelector('#drawer.show') && __dqState && __dqState.items){
-      __dPsCur = 0; renderDrawer(__dqState.items, splitKw(($('#dQ')||{}).value || ''), true);
+      if(dPsMode() === 'auto') __dPsCur = 0;
+      renderDrawer(__dqState.items, splitKw(($('#dQ')||{}).value || ''), true);
     }
     if((detState.q || detState.g) && document.getElementById('pDet') && document.getElementById('pDet').classList.contains('on')){
       __dFitKey = ''; renderDet('page');

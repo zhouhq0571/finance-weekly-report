@@ -442,7 +442,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="8710643789876c2cb127106b25226dc8b116925e778e633bda926ac8d8eb50c7" data-fp="66faf2fc69bf0fdd422c2aa09d89388e31f58550310f887e8ece48d985690f26">
+<body data-payload-sha="8710643789876c2cb127106b25226dc8b116925e778e633bda926ac8d8eb50c7" data-fp="7272ce0fbba4eff87a32f6dc6deb0d4968929ac6c4705d55f0892aa6936c25ce">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -662,6 +662,13 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
           #nwStgBox .nw-snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
           #nwStgBox mark{background:#fef08a;color:#713f12;padding:0 1px;border-radius:2px}
         </style>
+        <div id="nwBar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+          <div class="seg" id="nwSortSeg" style="display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden">
+            <button type="button" data-ns="score" class="on" style="border:none;background:#fff;padding:4px 10px;font-size:11.5px;cursor:pointer;color:var(--ink2)">⭐ 重要性优先</button>
+            <button type="button" data-ns="date" style="border:none;background:#fff;padding:4px 10px;font-size:11.5px;cursor:pointer;color:var(--ink2)">🕒 最新日期优先</button>
+          </div>
+          <span style="font-size:11px;color:var(--ink3)">Top100 排前不截断 · 全量可翻</span>
+        </div>
         <div id="nwSum" style="font-size:12.5px;color:#64748b;margin-bottom:8px"></div>
         <div id="nwList" style="padding-bottom:80px"></div>
       </div>
@@ -2711,9 +2718,24 @@ function runStgNews(){
   runStgNewsInner();
 }
 let __nwPage = 0, __nwPsCur = 0, __nwAutoKey = '', __nwFitInfo = null;
+let __nwRankCache = { src: null, arr: [], scores: null };
 function nwPsMode(){
   try{ const v = localStorage.getItem('vb_nw_ps_mode'); if(v) return v; }catch(e){}
   return 'auto';
+}
+function nwSortMode(){
+  try{ const v = localStorage.getItem('vb_nw_sort'); if(v === 'date' || v === 'score') return v; }catch(e){}
+  return 'score';
+}
+function nwRankAll(allNews){
+  // 重要性打分全池仅算一次并缓存（约20ms/千条），切范围/切页零重算；原数组顺序不动保证新鲜度基准不变
+  if(__nwRankCache.src !== allNews){
+    const pairs = allNews.map(r => ({ r, s: nwScore(r) }));
+    const scores = new Map(pairs.map(x => [x.r.i || x.r.t, x.s]));
+    const arr = pairs.slice().sort((a, b) => (b.s - a.s) || ((a.r.d || '') < (b.r.d || '') ? 1 : (a.r.d || '') > (b.r.d || '') ? -1 : 0)).map(x => x.r);
+    __nwRankCache = { src: allNews, arr, scores };
+  }
+  return __nwRankCache;
 }
 function runStgNewsInner(keepPage){
   if(!keepPage) __nwPage = 0;
@@ -2723,32 +2745,55 @@ function runStgNewsInner(keepPage){
   const scope = scopeEl ? scopeEl.dataset.s : 'all';
   const q = ((document.getElementById('nwQ') || {}).value || '').trim();
   const terms = q.toLowerCase().split(/[\s,，、;；]+/).filter(Boolean);
-  const pool = ((DET && DET.news) || []).filter(r => scope !== 'issue' || r.c === 1);
-  if(!terms.length){
-    // 无关键词保留“近期要闻速读”精选Top100编辑视图，不做分页
-    const dft = nwDefaultTop(pool);
-    const shown = dft.rows, scores = dft.scores || new Map(), nRecent = dft.nRecent;
-    const nFill = shown.length - nRecent;
-    sum.textContent = `📖 近期要闻速读：近 3 天精选 ${nRecent} 条${nFill ? '＋此前高分补足 ' + nFill + ' 条' : ''}，共 ${shown.length} 条（按重要性排序 · 带「重点」标为监管/重大事件/高管重磅） · 点标题打开原文链接 · 输入关键词即切检索`;
-    nwRenderCards(shown, terms, scores, '');
-    __nwFitInfo = { mode: 'digest', shown: shown.length };
-    return;
+  const rawAll = (DET && DET.news) || [];
+  const sortMode = nwSortMode();
+  const bar = document.getElementById('nwBar');
+  if(bar){
+    bar.querySelectorAll('#nwSortSeg button').forEach(b => {
+      const on = b.dataset.ns === sortMode;
+      b.classList.toggle('on', on);
+      b.style.background = on ? 'var(--accent-soft)' : '#fff';
+      b.style.color = on ? 'var(--accent-ink)' : 'var(--ink2)';
+      b.style.fontWeight = on ? '600' : '400';
+      b.onclick = () => {
+        try{ localStorage.setItem('vb_nw_sort', b.dataset.ns); }catch(e){}
+        __nwPage = 0;
+        runStgNewsInner(false);
+      };
+    });
   }
-  const hits = pool.filter(r => {
-    const hay = ((r.t || '') + ' ' + (r.o || '') + ' ' + (r.s || '') + ' ' + (r.x || '')).toLowerCase();
-    return terms.every(t => hay.includes(t));
-  }).slice().sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+
+  const pool = scope !== 'issue' ? rawAll : rawAll.filter(r => r.c === 1);
+  // 全量排序底座：score=重要性降序（前100自然排最前但不截断）；date=最新日期降序
+  let orderedAll, scoresMap = null;
+  if(sortMode === 'score'){
+    const rk = nwRankAll(rawAll);
+    scoresMap = rk.scores;
+    orderedAll = scope !== 'issue' ? rk.arr : rk.arr.filter(r => r.c === 1);
+  }else{
+    orderedAll = pool.slice().sort((a, b) => (b.d || '').localeCompare(a.d || ''));
+  }
+  let hits = orderedAll;
+  if(terms.length){
+    hits = orderedAll.filter(r => {
+      const hay = ((r.t || '') + ' ' + (r.o || '') + ' ' + (r.s || '') + ' ' + (r.x || '')).toLowerCase();
+      return terms.every(t => hay.includes(t));
+    });
+  }
 
   const mode = nwPsMode();
   const vpKey = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0);
   let doFit = false;
   if(mode === 'auto'){
-    doFit = (keepPage !== 'fitpass') && ((__nwAutoKey !== vpKey) || !__nwPsCur);
+    doFit = ((__nwAutoKey !== vpKey) || !__nwPsCur);
     if(doFit) __nwAutoKey = vpKey;
     if(!__nwPsCur) __nwPsCur = 6;
   }else{
     __nwPsCur = parseInt(mode, 10) || 20;
   }
+  // 排序/范围/关键词变化进入新检索态时重置页码（keepPage=true 仅用于改每页条数或窗口缩放）
+  const sig = scope + '|' + q + '|' + sortMode;
+  if(runStgNewsInner._lastSig !== sig){ __nwPage = 0; runStgNewsInner._lastSig = sig; }
 
   const drawPage = (fitPass) => {
     const ps = __nwPsCur || 6;
@@ -2758,14 +2803,34 @@ function runStgNewsInner(keepPage){
     if(__nwPage < 0) __nwPage = 0;
     const start = __nwPage * ps;
     const shown = hits.slice(start, start + ps);
-    sum.textContent = `暂存库命中 ${total} 条（当前范围：${scope === 'issue' ? '仅当期库' : '全部池'}） · 第 ${__nwPage + 1}/${pages} 页（本页 ${shown.length} 条） · 点标题新标签直达原文 · 查已定稿历史期请点上方「去周报成稿检索」`;
+    const sortLabel = sortMode === 'score' ? '重要性优先' : '最新日期优先';
+    if(!terms.length){
+      sum.textContent = sortMode === 'score'
+        ? `⭐ 全量重要性排序 · 共 ${total} 条（前100条高分精选排最前、Top100只排前不截断） · 第 ${__nwPage + 1}/${pages} 页（本页 ${shown.length} 条） · 点标题打开原文`
+        : `🕒 全量最新日期排序 · 共 ${total} 条（当前范围：${scope === 'issue' ? '仅当期库' : '全部池'}） · 第 ${__nwPage + 1}/${pages} 页（本页 ${shown.length} 条） · 点标题打开原文`;
+    }else{
+      sum.textContent = `暂存库命中 ${total} 条（当前范围：${scope === 'issue' ? '仅当期库' : '全部池'} · ${sortLabel}） · 第 ${__nwPage + 1}/${pages} 页（本页 ${shown.length} 条） · 点标题新标签直达原文 · 查已定稿历史期请点上方「去周报成稿检索」`;
+    }
     if(!total){
       list.innerHTML = '<div class="nw-card" style="color:#64748b">暂存库内未找到匹配新闻。可点上方「📰 去周报成稿检索」查询已定稿历史周报。</div>';
-      __nwFitInfo = { mode: 'kw', total: 0 };
+      __nwFitInfo = { mode: terms.length ? 'kw' : 'all', sort: sortMode, total: 0 };
       return;
     }
-    nwRenderCards(shown, terms, null, '');
-    // 分页栏挂在 #nwList 末尾（与卡片同流，跳页后一屏可见）
+    nwRenderCards(shown, terms, scoresMap, '');
+    // Top100 分界里程碑（无关键词+重要性排序时）：跨第100名的页内插条；恰好第101名起页的顶部提示
+    let sepH = 0;
+    if(!terms.length && sortMode === 'score'){
+      const sepStyle = 'background:#f8fafc;border:1px dashed #cbd5e1;color:#64748b;font-size:11.5px;text-align:center;padding:5px 8px;border-radius:8px;margin:0 0 10px';
+      if(start < 100 && (start + shown.length) > 100){
+        const cardsN = list.querySelectorAll('.nw-card');
+        const anchorCard = cardsN[99 - start];
+        if(anchorCard) anchorCard.insertAdjacentHTML('afterend', `<div class="nw-topsep" style="${sepStyle}">— 前 100 条高分精选到此 · 以下继续显示全量其余新闻（不再截断） —</div>`);
+      }else if(start === 100){
+        list.insertAdjacentHTML('afterbegin', `<div class="nw-topsep" style="${sepStyle}">第 101 名起 · 前 100 条高分精选已在前面页码完整展示（全量持续更新不打折）</div>`);
+      }
+      const sepEl = list.querySelector('.nw-topsep');
+      if(sepEl) sepH = sepEl.getBoundingClientRect().height + 10;
+    }
     const opts = [['auto','自适应条数'],['10','10条/页'],['20','20条/页'],['50','50条/页']]
       .map(([v, t]) => `<option value="${v}"${mode === v ? ' selected' : ''}>${t}</option>`).join('');
     const pg = document.createElement('div');
@@ -2783,14 +2848,15 @@ function runStgNewsInner(keepPage){
     list.appendChild(pg);
 
     const cards = Array.from(list.querySelectorAll('.nw-card'));
-    // 卡片margin-bottom 8px，累积计算一屏可容纳卡片数
     const chs = cards.map(c => c.getBoundingClientRect().height + 8);
     const vh = window.innerHeight || 800;
     const tabs = document.querySelector('.tabs');
     const reserve = (tabs && getComputedStyle(tabs).position === 'sticky') ? (tabs.offsetHeight + 6) : 12;
-    const sumH = sum.getBoundingClientRect().height + 10;
+    const barEl = document.getElementById('nwBar');
+    const barH = barEl ? barEl.getBoundingClientRect().height + 6 : 0;
+    const sumH = barH + sum.getBoundingClientRect().height + 10;
     const pgH = pg.getBoundingClientRect().height + 14;
-    const availCardsH = vh - reserve - sumH - pgH - 48;
+    const availCardsH = vh - reserve - sumH - pgH - sepH - 48;
     if(mode === 'auto' && (doFit || fitPass > 0) && fitPass < 4 && chs.length){
       let cum = 0, fitIn = 0;
       for(let k = 0; k < chs.length; k++){ cum += chs[k]; if(cum <= availCardsH){ fitIn = k + 1; } else break; }
@@ -2805,15 +2871,14 @@ function runStgNewsInner(keepPage){
       }
       if(nextPs !== ps){ __nwPsCur = nextPs; doFit = false; drawPage(fitPass + 1); return; }
     }
-    __nwFitInfo = { mode: 'kw', ps: __nwPsCur, rendered: shown.length, pages, total,
+    __nwFitInfo = { mode: terms.length ? 'kw' : 'all', sort: sortMode, ps: __nwPsCur, rendered: shown.length, pages, total,
       page: __nwPage, availCardsH: Math.round(availCardsH),
-      usedCardsH: Math.round(chs.reduce((a, b) => a + b, 0)) };
+      usedCardsH: Math.round(chs.reduce((a, b) => a + b, 0)), hasSep: !!list.querySelector('.nw-topsep') };
 
     const go = (p) => {
       const P = Math.max(1, Math.ceil(total / (__nwPsCur || 1)));
       __nwPage = Math.max(0, Math.min(P - 1, p));
       drawPage(5);
-      // 对齐到 #nwSum（检索结果摘要行）至标签栏下方，一屏看全本页+页码栏
       const tabsEl = document.querySelector('.tabs');
       const res = (tabsEl && getComputedStyle(tabsEl).position === 'sticky') ? (tabsEl.offsetHeight + 6) : 10;
       const boxTop = document.getElementById('nwStgBox').getBoundingClientRect().top + window.scrollY - res;

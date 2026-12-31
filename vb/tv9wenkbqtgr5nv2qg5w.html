@@ -442,7 +442,7 @@ mark.hl-o{background:#d3f9d8;border-radius:2px;padding:0 1px}
 }
 </style>
 </head>
-<body data-payload-sha="ae66b30168ef80c4c3afbb3dc133393b838b6fe142d90519d93c5a8016137496" data-fp="dc41d246cc18c605c6a258a7984dcc5e1b40683d39a2f9977bc5a8ea04dafb7a">
+<body data-payload-sha="ae66b30168ef80c4c3afbb3dc133393b838b6fe142d90519d93c5a8016137496" data-fp="16b4ac64148d24eeccb598e19d79abdd8384951c76d1d02879cf76578867d41b">
 <div class="tip" id="tip"></div>
 
 <!-- 加密门禁（仅外网加密版显示；本地明文版自动跳过） -->
@@ -1765,6 +1765,10 @@ function dBindNums(rootSel, attr, cb){
     b.onclick = () => cb(parseInt(b.getAttribute(attr), 10));
   });
 }
+function detPsMode(){
+  try{ const v = localStorage.getItem('vb_f_ps_mode'); if(v) return v; }catch(e){}
+  return '50';   // 2026-12-31 周老师批准统一：默认50家/页表内自由纵滚+外置页码常显，可手选
+}
 function renderDet(reset){
   if(!DET){ showDetLoading(); return; }
   const filtered = !!(detState.q || detState.g);
@@ -1801,10 +1805,11 @@ function renderDet(reset){
     dm.innerHTML = '';
     return;
   }
+  const mode = detPsMode();
   const vpKey = (window.innerWidth || 0) + 'x' + (window.innerHeight || 0);
-  if(__dFitKey !== vpKey || !__dFitPs){ __dFitKey = vpKey; __dFitPs = 15; detState.dPage = 0; }
+  if(mode === 'auto' && (__dFitKey !== vpKey || !__dFitPs)){ __dFitKey = vpKey; __dFitPs = 15; if(reset === true) detState.dPage = 0; }
   const renderPage = (fitPass) => {
-    const ps = __dFitPs || 15;
+    const ps = mode === 'auto' ? (__dFitPs || 15) : (parseInt(mode, 10) || 50);
     const pages = Math.max(1, Math.ceil(vs.length / ps));
     if(detState.dPage >= pages) detState.dPage = pages - 1;
     if(detState.dPage < 0) detState.dPage = 0;
@@ -1827,20 +1832,27 @@ function renderDet(reset){
     const tabs = document.querySelector('.tabs');
     const reserveTop = (tabs && getComputedStyle(tabs).position === 'sticky') ? (tabs.offsetHeight + 6) : 12;
     const theadEl = tbl.querySelector('thead tr');
-    const theadH = theadEl ? theadEl.getBoundingClientRect().height + 2 : 36;
+    const theadRaw = theadEl ? theadEl.getBoundingClientRect().height : 34;
+    const theadH = theadRaw + 2;
     const vh = window.innerHeight || 800;
-    // 预留顶部筛选栏可视空间：先量 #detWrap 相对视口顶部（若已对齐到标签下，预留=reserveTop）
     const headChromeH = reserveTop + theadH;
-    dm.innerHTML = `<div class="qpages sm">
-      <button id="dfPrev" ${detState.dPage<=0?'disabled':''}>‹ 上一页</button>
+    const opts = [['20','20家/页'],['50','50家/页'],['100','100家/页'],['200','200家/页'],['auto','自适应一屏（免内滚）']]
+      .map(([v, t]) => `<option value="${v}"${mode === v ? ' selected' : ''}>${t}</option>`).join('');
+    const navBtns = pages > 1 ? `<button id="dfPrev" ${detState.dPage<=0?'disabled':''}>‹ 上一页</button>
       ${dWinNums(pages, detState.dPage+1, 'data-fpg')}
       <button id="dfNext" ${detState.dPage>=pages-1?'disabled':''}>下一页 ›</button>
-      <span class="qjump">跳至<input id="dfJumpIn" type="number" min="1" max="${pages}" inputmode="numeric" placeholder="${detState.dPage+1}">页<button id="dfJumpGo">确定</button></span>
-      <span class="pi">自适应 ${ps} 家/页 · 共 ${pages} 页（筛选后 ${vs.length} 家）</span>
+      <span class="qjump">跳至<input id="dfJumpIn" type="number" min="1" max="${pages}" inputmode="numeric" placeholder="${detState.dPage+1}">页<button id="dfJumpGo">确定</button></span>` : '';
+    const piTxt = pages > 1
+      ? `${ps} 家/页 · 共 ${pages} 页（筛选后 ${vs.length} 家）`
+      : `筛选后 ${vs.length} 家已全部列出，可上下滚动`;
+    dm.innerHTML = `<div class="qpages sm" style="justify-content:center">
+      <select id="fPsSel" class="qps" title="手动设置每页显示多少家；数字档下表格内部可自由上下滚动">${opts}</select>
+      ${navBtns}
+      <span class="pi">${piTxt}</span>
     </div>`;
     const pagerH = dm.getBoundingClientRect().height + 12;
     const availBodyH = vh - headChromeH - pagerH - 22;
-    if(fitPass < 4 && trs.length){
+    if(mode === 'auto' && fitPass < 4 && trs.length){
       let cum = 0, fitIn = 0;
       for(let k = 0; k < hs.length; k++){ cum += hs[k]; if(cum <= availBodyH){ fitIn = k+1; } else break; }
       const sumNow = hs.reduce((a, b) => a + b, 0);
@@ -1853,14 +1865,18 @@ function renderDet(reset){
       if(nextPs !== ps){ __dFitPs = nextPs; renderPage(fitPass + 1); return; }
     }
     const sumH = hs.reduce((a, b) => a + b, 0);
-    wrap.style.maxHeight = Math.min(availBodyH, Math.max(80, sumH + theadH + 4)) + 'px';
+    if(mode === 'auto'){
+      wrap.style.maxHeight = Math.min(availBodyH, Math.max(80, sumH + theadH + 4)) + 'px';
+    }else{
+      // 数字档：容器限高内部纵向滚（表头吸顶），下方外置分页栏保持在可视区内
+      wrap.style.maxHeight = Math.max(200, Math.round(availBodyH + theadH)) + 'px';
+    }
     void wrap.offsetHeight;
-    __dLastFitInfo = { ps, rendered: trs.length, pages, innerScroll: wrap.scrollHeight > wrap.clientHeight + 2 };
-    // 绑定分页交互
+    __dLastFitInfo = { ps, mode, rendered: trs.length, pages, innerScroll: wrap.scrollHeight > wrap.clientHeight + 2 };
     const go = (p) => {
-      const P = Math.max(1, Math.ceil(vs.length / (__dFitPs || 15)));
+      const P = Math.max(1, Math.ceil(vs.length / ps));
       detState.dPage = Math.max(0, Math.min(P - 1, p));
-      renderPage(4);   // 已定尺寸，直接按当前ps切片不再抖动
+      renderPage(4);
       qScrollDetTop();
     };
     const pv = document.getElementById('dfPrev'), nx = document.getElementById('dfNext');
@@ -1871,6 +1887,13 @@ function renderDet(reset){
     const dj = () => { const v = parseInt(ji && ji.value, 10); if(v >= 1) go(v - 1); else if(ji){ ji.value=''; ji.focus(); } };
     if(jg) jg.onclick = dj;
     if(ji) ji.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); dj(); } });
+    const fs = document.getElementById('fPsSel');
+    if(fs) fs.onchange = () => {
+      try{ localStorage.setItem('vb_f_ps_mode', fs.value); }catch(e){}
+      detState.dPage = 0;
+      renderDet('page');
+      qScrollDetTop();
+    };
   };
   renderPage(0);
 }
@@ -3040,7 +3063,8 @@ window.addEventListener('resize', () => {
       renderDrawer(__dqState.items, splitKw(($('#dQ')||{}).value || ''), true);
     }
     if((detState.q || detState.g) && document.getElementById('pDet') && document.getElementById('pDet').classList.contains('on')){
-      __dFitKey = ''; renderDet('page');
+      if(detPsMode() === 'auto') __dFitKey = '';
+      renderDet('page');
     }
     if(document.getElementById('pNews') && document.getElementById('pNews').classList.contains('on') && nwPsMode() === 'auto'){
       __nwAutoKey = '';
